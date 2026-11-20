@@ -159,7 +159,10 @@ export default function AccountingAdmin() {
         <div><p className="text-sm font-semibold uppercase tracking-wide text-amber-700">Partnernél maradt egyenleg</p><div className="mt-2 text-4xl font-black text-slate-900">{money(latestSettlement.closing_balance_eur)}</div><p className="mt-2 text-sm text-slate-500">{latestSettlement.period_end} napján</p></div>
         <div className="grid gap-3 sm:grid-cols-4"><Mini label="Nyitó egyenleg" value={money(latestSettlement.opening_balance_eur)} /><Mini label="EUR Collect" value={`+ ${money(latestSettlement.collected_eur)}`} /><Mini label="Nettó partnerköltség" value={`− ${money(latestSettlement.supplier_net_eur)}`} /><Mini label="Időszaki változás" value={`${latestSettlement.period_change_eur >= 0 ? '+' : ''}${money(latestSettlement.period_change_eur)}`} /></div>
       </div>
-      <div className="border-t border-amber-200 bg-white/70 px-5 py-4 text-sm text-slate-700 lg:px-7"><strong>{latestSettlement.period_start}–{latestSettlement.period_end}:</strong> {number(latestSettlement.supplier_total_usd)} USD − {number(latestSettlement.collected_usd)} USD Collect = 1 296 €, ehhez hozzáadódik {number(latestSettlement.supplier_total_egp)} EGP = 107 € költség. Így a nettó partnerköltség 1 403 €, az időszaki növekmény pedig 112 €.</div>
+      <div className="border-t border-amber-200 bg-white/70 px-5 py-4 text-sm text-slate-700 lg:px-7">
+        <p><strong>{latestSettlement.period_start}–{latestSettlement.period_end}:</strong> Nyitó egyenleg: {money(latestSettlement.opening_balance_eur)} · EUR Collect: {money(latestSettlement.collected_eur)} · Nettó partnerköltség: {money(latestSettlement.supplier_net_eur)} · Záró egyenleg: {money(latestSettlement.closing_balance_eur)} · Időszaki változás: {latestSettlement.period_change_eur > 0 ? '+' : ''}{money(latestSettlement.period_change_eur)}.</p>
+        {(latestSettlement.supplier_total_usd !== 0 || latestSettlement.collected_usd !== 0 || latestSettlement.supplier_total_egp !== 0) && <p className="mt-1">Devizás tételek: partnerköltség {number(latestSettlement.supplier_total_usd)} USD és {number(latestSettlement.supplier_total_egp)} EGP · Collect {number(latestSettlement.collected_usd)} USD.</p>}
+      </div>
     </section>}
 
     <div className="mb-6 grid gap-6 xl:grid-cols-[1fr_1.45fr]">
