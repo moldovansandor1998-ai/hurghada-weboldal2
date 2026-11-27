@@ -31,13 +31,13 @@ export default function ProgramDetails({ program }: ProgramDetailsProps) {
         </nav>
         <div className="overflow-hidden rounded-2xl border bg-[#fafafa] shadow-sm">
         {/* Image */}
-        <div className="relative h-52 sm:h-60">
-          <img src={shown.image} alt={shown.name} className="w-full h-full object-cover" />
+        <div className={program.flightCover ? "relative aspect-[16/10] sm:aspect-[16/9]" : "relative h-52 sm:h-60"}>
+          <img src={shown.image} alt={shown.name} className={`w-full h-full object-cover ${program.flightCover ? "object-top" : ""}`} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
           {/* Price on image */}
           <div className="absolute bottom-4 left-5">
             <p className="text-white/70 text-xs font-medium mb-0.5">{en ? 'From' : 'Már'}</p>
-            <p className="text-white font-extrabold text-4xl leading-none">€{shown.price}<span className="text-lg font-semibold">/{en ? 'person' : 'fő'}</span></p>
+            <p className="text-white font-extrabold text-4xl leading-none">€{shown.price}<span className="text-lg font-semibold">/{program.flightCover ? (en ? 'adult' : 'felnőtt') : (en ? 'person' : 'fő')}</span></p>
             {shown.childPrice && (
               <p className="text-white/80 text-xs mt-1">{en ? 'Child' : 'Gyermek'}: {shown.childPrice}</p>
             )}
@@ -85,12 +85,14 @@ export default function ProgramDetails({ program }: ProgramDetailsProps) {
           {/* STRONG headline sentence */}
           <div className="bg-[#0284c7] rounded-xl p-4 text-center shadow-md">
             <p className="text-white font-bold text-base leading-snug">
-              {en ? 'Simple booking on WhatsApp – we organise the rest.' : 'Nem kell előre fizetni – csak gyere és élvezd az utat.'}
+              {program.bookingOnRequest
+                ? (en ? 'Message us on WhatsApp to confirm availability and booking details.' : 'A szabad helyekről és a foglalásról érdeklődj WhatsAppon.')
+                : (en ? 'Simple booking on WhatsApp – we organise the rest.' : 'Nem kell előre fizetni – csak gyere és élvezd az utat.')}
             </p>
           </div>
 
-          {/* Trust Badges - highlighted */}
-          <div className="bg-white rounded-xl p-4 border border-[#e2e8f0] space-y-3">
+          {/* Existing offers keep their standard booking terms. */}
+          {!program.bookingOnRequest && <div className="bg-white rounded-xl p-4 border border-[#e2e8f0] space-y-3">
             <div className="flex items-start gap-3">
               <div className="w-8 h-8 bg-[#e0f2fe] rounded-lg flex items-center justify-center flex-shrink-0">
                 <Bus size={16} className="text-[#0284c7]" />
@@ -122,12 +124,14 @@ export default function ProgramDetails({ program }: ProgramDetailsProps) {
             </div>
           </div>
 
+          }
+
           {/* Duration & Availability */}
           <div className="grid grid-cols-2 gap-3">
             <div className="bg-white rounded-xl p-3.5 border border-[#e2e8f0]">
               <div className="flex items-center gap-1.5 mb-1">
                 <Clock size={14} className="text-[#0284c7]" />
-                <span className="text-[#64748b] text-xs font-medium">{en ? 'Duration' : 'Időtartam'}</span>
+                <span className="text-[#64748b] text-xs font-medium">{program.flightCover ? (en ? 'Flight departure times' : 'Járatok indulása') : (en ? 'Duration' : 'Időtartam')}</span>
               </div>
               <p className="text-[#1e293b] font-semibold text-sm">{shown.duration}</p>
             </div>
@@ -293,13 +297,15 @@ export default function ProgramDetails({ program }: ProgramDetailsProps) {
 
           <GuestPhotoStrip programId={program.id} />
 
-          {/* Important Info */}
-          <div className="bg-[#fff7ed] rounded-xl p-4 border border-[#fed7aa]">
+          {/* Program-specific information is in the description for on-request offers. */}
+          {!program.bookingOnRequest && <div className="bg-[#fff7ed] rounded-xl p-4 border border-[#fed7aa]">
             <h4 className="text-[#92400e] font-bold text-sm mb-3">{en ? 'Important information' : 'Fontos információk'}</h4>
             <div className="text-[#a16207] text-sm leading-relaxed whitespace-pre-line">
               {en ? 'Please bring your hotel name, room number and a reachable phone number. The exact pick-up time is confirmed on the evening before departure. Transfer surcharges may apply from Makadi, Sahl Hasheesh and Safaga.' : IMPORTANT_INFO}
             </div>
           </div>
+
+          }
 
           {/* WhatsApp CTA */}
           <a
@@ -309,7 +315,7 @@ export default function ProgramDetails({ program }: ProgramDetailsProps) {
             className="flex items-center justify-center gap-2 w-full bg-[#25d366] hover:bg-[#128c7e] text-white font-bold py-4 rounded-xl transition-all hover:scale-[1.02] shadow-lg text-base"
           >
             <MessageCircle size={22} />
-            {en ? 'Book on WhatsApp' : 'Foglalás WhatsAppon'}
+            {program.bookingOnRequest ? (en ? 'Ask on WhatsApp' : 'Érdeklődés WhatsAppon') : (en ? 'Book on WhatsApp' : 'Foglalás WhatsAppon')}
           </a>
         </div>
         </div>

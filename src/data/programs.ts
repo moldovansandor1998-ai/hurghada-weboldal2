@@ -4,6 +4,9 @@ export interface Program {
   category: 'tengeri' | 'sivatagi' | 'varosnezes' | 'csaldi';
   price: number;
   childPrice?: string;
+  bookingOnRequest?: boolean;
+  flightCover?: boolean;
+  english?: Pick<Program, "name" | "tagline" | "highlight" | "duration" | "availability" | "guideInfo" | "fullDescription" | "childPrice">;
   image: string;
   gallery?: string[];
   tagline: string;
@@ -17,6 +20,155 @@ export interface Program {
 }
 
 export const programs: Program[] = [
+  {
+    id: 'orange-bay-hula-hula',
+    name: 'Orange Bay + Hula Hula – Hajós kirándulás',
+    category: 'tengeri',
+    price: 42,
+    bookingOnRequest: true,
+    image: '/images/orange-bay-hula-hula.webp',
+    tagline: 'Két vörös-tengeri strand egy nap alatt, sznorkelezéssel, fedélzeti ebéddel és italokkal.',
+    highlight: 'Orange Bay és Hula Hula • Sznorkelfelszerelés • Ebéd és italok',
+    duration: 'Kb. 08:00–16:00',
+    availability: 'Kedd • Csütörtök • Szombat • Vasárnap',
+    guideInfo: 'Angol nyelvű idegenvezetés',
+    fullDescription: `Reggel 8 óra körül indul a program, a visszaérkezés várhatóan 16:00 körül van. Orange Bayen és Hula Hula Beachen is kb. másfél órát tölthetsz fürdéssel és pihenéssel.
+
+Az ár tartalmazza:
+– Hajókirándulás és szabadidő mindkét strandon
+– Egy sznorkeles megálló, felszereléssel
+– Ebéd és italok a hajón
+– Angol nyelvű idegenvezetés
+
+Gyermekek:
+– 5 éves kor alatt ingyenes; 5 éves kortól 42 €/fő.
+
+Fontos információk:
+– A pontos indulást és a szállodai transzfer részleteit foglalás előtt egyeztetjük.`,
+    english: {
+      name: 'Orange Bay + Hula Hula – Boat Trip',
+      tagline: 'Two Red Sea beaches in one day, with snorkelling, lunch and drinks on board.',
+      highlight: 'Orange Bay and Hula Hula • Snorkelling gear • Lunch and drinks',
+      duration: 'Approx. 08:00–16:00',
+      availability: 'Tuesday • Thursday • Saturday • Sunday',
+      guideInfo: 'English-speaking guide',
+      fullDescription: `The trip starts around 08:00 and returns around 16:00. Spend about 90 minutes swimming and relaxing at each beach: Orange Bay and Hula Hula.
+
+What is included:
+– Boat trip with time at both beaches
+– One snorkelling stop, with equipment
+– Lunch and drinks on board
+– English-speaking guide
+
+Children:
+– Free under 5; €42 per person from age 5.
+
+Important information:
+– We confirm the exact start time and any hotel transfer arrangements before booking.`,
+    },
+  },
+  {
+    id: 'luxor-repulovel',
+    name: 'Luxor repülővel Hurghadából',
+    category: 'varosnezes',
+    price: 250,
+    childPrice: '235 € (11 éves korig)',
+    bookingOnRequest: true,
+    flightCover: true,
+    image: '/images/luxor-repulovel.webp',
+    tagline: 'Egynapos repülős kirándulás Karnak templomához és a Királyok völgyébe.',
+    highlight: 'Oda-vissza repülőút • Karnak • Királyok völgye • Ebéd',
+    duration: 'Oda: 07:00 • Visszajárat: 19:00',
+    availability: 'Hétfő • Kedd • Szombat',
+    guideInfo: 'Angol nyelvű idegenvezetés',
+    fullDescription: `A hurghadai szállodádtól a reptérre viszünk. A gép tervezett indulása 07:00. Luxorban Karnak templomát, a Királyok völgyét, Hatsepszut templomát és a Memnón-kolosszusokat látogatjuk meg. Az ebéd után a program végén visszaviszünk a luxori reptérre. A visszajárat tervezett indulása 19:00, Hurghadában transzfer visz a szállodádhoz.
+
+Az ár tartalmazza:
+– Oda-vissza repülőút és szállodai transzferek
+– A felsorolt helyszínek meglátogatása angol nyelvű idegenvezetéssel
+– Ebéd
+
+Gyermekek:
+– A gyerekár 11 éves korig érvényes.
+
+Fontos információk:
+– A 07:00 és a 19:00 a járatok tervezett indulási ideje, nem a szállodai felvétel vagy érkezés ideje.
+– A szabad helyeket, a pontos időpontokat és a belépők részleteit foglalás előtt egyeztetjük.`,
+    english: {
+      name: 'Luxor by Plane from Hurghada',
+      tagline: 'A day trip by plane to Karnak Temple and the Valley of the Kings.',
+      highlight: 'Return flights • Karnak • Valley of the Kings • Lunch',
+      duration: 'Outbound: 07:00 • Return flight: 19:00',
+      availability: 'Monday • Tuesday • Saturday',
+      guideInfo: 'English-speaking guide',
+      childPrice: '€235 (ages 11 and under)',
+      fullDescription: `Transfer from your Hurghada hotel to the airport for the planned 07:00 flight. Visit Karnak Temple, the Valley of the Kings, the Temple of Hatshepsut and the Colossi of Memnon. The planned return flight leaves Luxor at 19:00, followed by a transfer to your hotel in Hurghada.
+
+What is included:
+– Return flights and hotel transfers
+– Visits to the listed sites with an English-speaking guide
+– Lunch
+
+Children:
+– The child rate applies through age 11.
+
+Important information:
+– 07:00 and 19:00 are planned flight departure times, not hotel pick-up or drop-off times.
+– We confirm seats, exact times and admission arrangements before booking.`,
+    },
+  },
+  {
+    id: 'abu-szimbel-repulovel',
+    name: 'Abu Szimbel repülővel, Asszuánon át',
+    category: 'varosnezes',
+    price: 350,
+    childPrice: '335 € (11 éves korig)',
+    bookingOnRequest: true,
+    flightCover: true,
+    image: '/images/abu-szimbel-repulovel.webp',
+    tagline: 'II. Ramszesz és Nefertari sziklatemplomai egy nap alatt, repülővel Asszuánig.',
+    highlight: 'Repülőút Asszuánig • Abu Szimbel két temploma • Ebéd',
+    duration: 'Oda: 07:00 • Visszajárat: 19:00',
+    availability: 'Szerda • Péntek',
+    guideInfo: 'Angol nyelvű idegenvezetés',
+    fullDescription: `Szállodai transzferrel indulsz a hurghadai reptérre. A gép tervezett indulása 07:00 Asszuánba. Innen kb. 2,5–3 óra az út autóval Abu Szimbelig. Megnézzük II. Ramszesz nagytemplomát és a Nefertarinak szentelt kistemplomot. Az ebéd után visszautazunk Asszuánba. A visszajárat tervezett indulása 19:00, Hurghadában transzfer visz a szállodádhoz.
+
+Az ár tartalmazza:
+– Oda-vissza repülőút Hurghada és Asszuán között
+– Szállodai és asszuáni közúti transzferek
+– A két templom meglátogatása angol nyelvű idegenvezetéssel
+– Ebéd
+
+Gyermekek:
+– A gyerekár 11 éves korig érvényes.
+
+Fontos információk:
+– A repülő Asszuánban száll le, Abu Szimbelig autóval megyünk tovább.
+– A 07:00 és a 19:00 a járatok tervezett indulási ideje. A szabad helyeket, pontos időpontokat és a belépők részleteit foglalás előtt egyeztetjük.`,
+    english: {
+      name: 'Abu Simbel by Plane via Aswan',
+      tagline: 'Visit the rock temples of Ramesses II and Nefertari in one day, flying to Aswan.',
+      highlight: 'Flights to Aswan • Both Abu Simbel temples • Lunch',
+      duration: 'Outbound: 07:00 • Return flight: 19:00',
+      availability: 'Wednesday • Friday',
+      guideInfo: 'English-speaking guide',
+      childPrice: '€335 (ages 11 and under)',
+      fullDescription: `Transfer from your Hurghada hotel to the airport for the planned 07:00 flight to Aswan. Continue by road for around 2.5–3 hours to Abu Simbel. Visit the Great Temple of Ramesses II and the smaller temple dedicated to Nefertari. After lunch, return to Aswan for the planned 19:00 flight, then transfer to your hotel in Hurghada.
+
+What is included:
+– Return flights between Hurghada and Aswan
+– Hotel transfers and road transfers via Aswan
+– Visits to both temples with an English-speaking guide
+– Lunch
+
+Children:
+– The child rate applies through age 11.
+
+Important information:
+– The flight lands in Aswan; the trip continues by road to Abu Simbel.
+– 07:00 and 19:00 are planned flight departure times. We confirm seats, exact times and admission arrangements before booking.`,
+    },
+  },
   {
     id: 'luxor-kiralyok-volgye',
     name: 'Luxor kirándulás – Királyok Völgye',

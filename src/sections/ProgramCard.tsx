@@ -49,7 +49,7 @@ export default function ProgramCard({ program, index }: ProgramCardProps) {
           width={800}
           height={500}
           alt={shown.name}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${program.flightCover ? "object-top" : ""}`}
         />
         {/* Category Badge */}
         <span className={`absolute top-3 left-3 ${getCategoryColor(program.category)} text-white text-xs font-semibold px-3 py-1 rounded-full`}>
@@ -58,7 +58,7 @@ export default function ProgramCard({ program, index }: ProgramCardProps) {
         {/* Price badge on image */}
         <div className="absolute bottom-3 right-3 bg-white/95 backdrop-blur-sm rounded-lg px-3 py-1.5 shadow-md">
           <span className="text-[#f97316] font-extrabold text-xl">€{shown.price}</span>
-          <span className="text-[#64748b] text-xs ml-0.5">/ {en ? 'person' : 'fő'}</span>
+          <span className="text-[#64748b] text-xs ml-0.5">/ {program.flightCover ? (en ? 'adult' : 'felnőtt') : (en ? 'person' : 'fő')}</span>
         </div>
       </div>
 
@@ -92,6 +92,14 @@ export default function ProgramCard({ program, index }: ProgramCardProps) {
         </p>
 
         {/* Trust badges */}
+        {program.bookingOnRequest ? (
+          <div className="flex flex-wrap gap-1.5 mb-4">
+            <span className="text-[10px] font-semibold text-[#0284c7] bg-[#e0f2fe] rounded-full px-2 py-0.5">{shown.guideInfo}</span>
+            <span className="text-[10px] font-semibold text-[#059669] bg-[#d1fae5] rounded-full px-2 py-0.5">
+              {shown.childPrice || (en ? 'Free under 5' : '5 éves kor alatt ingyenes')}
+            </span>
+          </div>
+        ) : (
         <div className="flex flex-wrap gap-1.5 mb-4">
           <span className="text-[10px] font-semibold text-[#0284c7] bg-[#e0f2fe] rounded-full px-2 py-0.5">
             {en ? 'Hotel transfer' : 'Hotel–hotel transzfer'}
@@ -103,6 +111,8 @@ export default function ProgramCard({ program, index }: ProgramCardProps) {
             {en ? 'Easy payment' : 'Fizetés induláskor'}
           </span>
         </div>
+
+        )}
 
         {/* Buttons */}
         <div className="flex flex-col gap-2 mt-auto">
@@ -120,7 +130,7 @@ export default function ProgramCard({ program, index }: ProgramCardProps) {
             className="inline-flex items-center justify-center gap-2 bg-[#25d366] hover:bg-[#128c7e] text-white font-semibold text-sm py-2.5 rounded-lg transition-all hover:scale-[1.02] shadow-sm"
           >
             <MessageCircle size={16} />
-            {en ? 'Book on WhatsApp' : 'Foglalás WhatsAppon'}
+            {program.bookingOnRequest ? (en ? 'Ask on WhatsApp' : 'Érdeklődés WhatsAppon') : (en ? 'Book on WhatsApp' : 'Foglalás WhatsAppon')}
           </a>
         </div>
       </div>

@@ -62,6 +62,7 @@ const categoryHighlights: Record<Program['category'], string> = {
 
 export function localizeProgram(program: Program, language: Language): Program {
   if (language === 'hu') return program
+  if (program.english) return { ...program, ...program.english }
   const isCairoLuxor = program.category === 'varosnezes'
   const fullDescription = `${englishTaglines[program.id] ?? 'Enjoy a carefully organised excursion from Hurghada with hotel pick-up and return transfer.'}\n\nWhat is included:\n– Hotel pick-up and return transfer\n– The activities and services listed for this programme\n– Local assistance during the excursion\n\nImportant information:\n– The exact pick-up time is sent on the evening before the programme\n– The order of activities may change due to weather or local conditions\n– Personal expenses and optional extras are not included\n\nChildren:\n– Child discounts or free places depend on age and the selected programme. Please send the children’s ages on WhatsApp before booking.`
   return {
