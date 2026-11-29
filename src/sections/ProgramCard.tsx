@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { MessageCircle, Info, Clock, Calendar } from 'lucide-react';
 import type { Program } from '@/data/programs';
-import { WHATSAPP_NUMBER } from '@/data/programs';
+import { WHATSAPP_NUMBER, BOOKING_COPY } from '@/data/programs';
 import { localizeProgram, useLanguage } from '@/lib/i18n';
 
 interface ProgramCardProps {
@@ -105,14 +105,18 @@ export default function ProgramCard({ program, index }: ProgramCardProps) {
             {en ? 'Hotel transfer' : 'Hotel–hotel transzfer'}
           </span>
           <span className="text-[10px] font-semibold text-[#059669] bg-[#d1fae5] rounded-full px-2 py-0.5">
-            {en ? 'No advance booking needed' : 'Nincs előrefizetés'}
+            {program.requiresAdvancePayment ? BOOKING_COPY[language].advanceTitle : (en ? 'No prepayment required' : 'Nincs előrefizetés')}
           </span>
-          <span className="text-[10px] font-semibold text-[#d97706] bg-[#fef3c7] rounded-full px-2 py-0.5">
+          {!program.requiresAdvancePayment && <span className="text-[10px] font-semibold text-[#d97706] bg-[#fef3c7] rounded-full px-2 py-0.5">
             {en ? 'Easy payment' : 'Fizetés induláskor'}
-          </span>
+          </span>}
         </div>
 
         )}
+
+        {program.bookingOnRequest && program.requiresAdvancePayment && <p className="mb-4 text-xs font-semibold text-amber-800">
+          {BOOKING_COPY[language].advanceTitle}
+        </p>}
 
         {/* Buttons */}
         <div className="flex flex-col gap-2 mt-auto">

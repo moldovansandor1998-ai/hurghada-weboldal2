@@ -1,3 +1,4 @@
+import { BOOKING_COPY } from '@/data/programs'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Bus, CalendarDays, ChevronLeft, Clock, CreditCard, Languages, Smartphone } from 'lucide-react'
 
@@ -5,8 +6,8 @@ const items = [
   { icon: Languages, title: 'Guides in Cairo and Luxor', text: 'Groups of fewer than 15 guests receive an English-speaking guide. A private Hungarian-guided tour can be arranged for one group of more than 15 guests at a separately agreed price.' },
   { icon: Bus, title: 'Hotel-to-hotel transfer', text: 'Pick-up and return transfer are included. If we tell you to wait at the hotel security gate, the vehicle is not permitted to enter the hotel grounds, so please wait at that exact point.' },
   { icon: Bus, title: 'Transfer surcharge', text: 'From Makadi, Sahl Hasheesh and Safaga: up to 4 guests +€10, up to 6 guests +€15, more than 6 guests +€25 per booking and programme, not per person.' },
-  { icon: CalendarDays, title: 'When to book', text: 'For most programmes it is enough to contact us one day before. Private Cairo or Luxor programmes for groups of more than 15 guests must be arranged in advance.' },
-  { icon: CreditCard, title: 'Payment', text: 'The exact transfer time is normally sent around 20:00–21:00 on the evening before departure. We recommend arranging payment by transfer in advance. You can pay by euro bank transfer, transfer to a Hungarian bank account, or Revolut. Cash in EUR or USD may be possible by prior agreement. For on-site cash payments, we do not accept crumpled or torn euro or US dollar banknotes. If paying in US dollars, please bring banknotes from the 2006 series or later. Older US dollar notes are harder to exchange in Egypt, so we cannot accept notes from series before 2006.' },
+  { icon: CalendarDays, title: 'When to book', text: `${BOOKING_COPY.en.advanceGeneral} ${BOOKING_COPY.en.standardGeneral} Private Cairo or Luxor tours for a group of more than 15 guests still need to be arranged ahead of time.` },
+  { icon: CreditCard, title: 'Payment', text: 'The three-day prepayment rule only applies to Mahmya Island and excursions by plane. The exact transfer time is normally sent around 20:00–21:00 on the evening before departure. Bank transfer is recommended; for other excursions, you can also pay at departure as agreed. You can pay by euro bank transfer, transfer to a Hungarian bank account, or Revolut. Cash in EUR or USD may be possible by prior agreement. For on-site cash payments, we do not accept crumpled or torn euro or US dollar banknotes. If paying in US dollars, please bring banknotes from the 2006 series or later. Older US dollar notes are harder to exchange in Egypt, so we cannot accept notes from series before 2006.' },
   { icon: Clock, title: 'Pick-up time', text: 'A delay of 10–20 minutes may occur because guests are collected from several hotels. Please be ready on time at the confirmed meeting point.' },
   { icon: Smartphone, title: 'Stay connected', text: 'A local SIM card is useful for WhatsApp messages and transfer updates. SIM cards are available at Hurghada Airport and in the city.' },
 ]

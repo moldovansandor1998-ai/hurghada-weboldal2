@@ -5,6 +5,7 @@ export interface Program {
   price: number;
   childPrice?: string;
   bookingOnRequest?: boolean;
+  requiresAdvancePayment?: boolean;
   flightCover?: boolean;
   english?: Pick<Program, "name" | "tagline" | "highlight" | "duration" | "availability" | "guideInfo" | "fullDescription" | "childPrice">;
   image: string;
@@ -69,6 +70,7 @@ Important information:
   },
   {
     id: 'luxor-repulovel',
+    requiresAdvancePayment: true,
     name: 'Luxor repülővel Hurghadából',
     category: 'varosnezes',
     price: 250,
@@ -119,6 +121,7 @@ Important information:
   },
   {
     id: 'abu-szimbel-repulovel',
+    requiresAdvancePayment: true,
     name: 'Abu Szimbel repülővel, Asszuánon át',
     category: 'varosnezes',
     price: 350,
@@ -1307,6 +1310,7 @@ Gyermekek:
   },
   {
     id: 'mahmya-island',
+    requiresAdvancePayment: true,
     name: 'Mahmya Island – All Inclusive hajós kirándulás',
     category: 'tengeri',
     price: 100,
@@ -1660,6 +1664,21 @@ export const categories = [
   { id: 'varosnezes' as const, label: 'Városnézés', icon: 'Landmark' },
   { id: 'csaldi' as const, label: 'Családi programok', icon: 'Users' },
 ];
+
+export const BOOKING_COPY = {
+  hu: {
+    advanceTitle: 'Legalább 3 nappal előbb: foglalás és fizetés',
+    advanceProgram: 'Ezt a programot legalább 3 nappal az indulás előtt le kell foglalni és ki kell fizetni.',
+    advanceGeneral: 'A Mahmya Island és a repülős programok esetében a foglalást és a fizetést is legalább 3 nappal az indulás előtt kell intézni.',
+    standardGeneral: 'A többi program a program előtti napon is foglalható, és nem szükséges előre fizetni.',
+  },
+  en: {
+    advanceTitle: 'Book and pay at least 3 days ahead',
+    advanceProgram: 'You must book and pay for this excursion at least 3 days before departure.',
+    advanceGeneral: 'Mahmya Island and excursions by plane must be booked and paid for at least 3 days before departure.',
+    standardGeneral: 'Other excursions can be booked the day before departure and do not require advance payment.',
+  },
+};
 
 export const IMPORTANT_INFO = `– Nincs szükség előre foglalásra
 – Elég 1 nappal előtte jelezni WhatsAppon

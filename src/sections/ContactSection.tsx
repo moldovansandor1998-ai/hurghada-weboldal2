@@ -1,18 +1,18 @@
 import { Phone, Facebook, Check, MessageCircle, Users } from 'lucide-react';
-import { WHATSAPP_NUMBER, FACEBOOK_URL } from '@/data/programs';
+import { WHATSAPP_NUMBER, FACEBOOK_URL, BOOKING_COPY } from '@/data/programs';
 import { useLanguage } from '@/lib/i18n';
 
 export default function ContactSection() {
   const { language } = useLanguage();
   const en = language === 'en';
   const importantNotes = en ? [
-    'Most excursions can be booked one day before departure', 'The exact pick-up time is sent on the previous evening',
+    BOOKING_COPY.en.advanceGeneral, BOOKING_COPY.en.standardGeneral, 'The exact pick-up time is sent on the previous evening',
     'Payment: Revolut / Wise / EUR / USD', 'Transfer surcharge from Makadi, Sahl Hasheesh, Safaga and El Gouna may apply per booking',
     'We are available on WhatsApp 24/7',
   ] : [
-    'Nincs szükség előre foglalásra',
-    'Elég 1 nappal előtte jelezni',
-    'Fizetés a program indulásakor: Revolut / Wise / EUR / USD készpénz',
+    BOOKING_COPY.hu.advanceGeneral,
+    BOOKING_COPY.hu.standardGeneral,
+    'Fizetés: Revolut / Wise / EUR / USD készpénz az egyeztetett feltételek szerint',
     'A pontos indulási időt előző este küldjük',
     'Makadi, Sahl Hasheesh, Safaga és El Gouna területéről transzferdíj / program (egyszeri díj): 4 főig +10 €, 6 főig +15 €, 6 fő felett +25 €.',
     'Csak WhatsAppon vagyunk elérhetőek 0–24',

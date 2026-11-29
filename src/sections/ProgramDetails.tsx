@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, MessageCircle, CreditCard, Ban, Clock, Calendar, Bus, AlertTriangle, Languages, Sparkles, Info } from 'lucide-react';
 import type { Program } from '@/data/programs';
-import { WHATSAPP_NUMBER, IMPORTANT_INFO } from '@/data/programs';
+import { WHATSAPP_NUMBER, IMPORTANT_INFO, BOOKING_COPY } from '@/data/programs';
 import { localizeProgram, useLanguage } from '@/lib/i18n';
 import GuestPhotoStrip from '@/components/GuestPhotoStrip';
 
@@ -85,13 +85,15 @@ export default function ProgramDetails({ program }: ProgramDetailsProps) {
           {/* STRONG headline sentence */}
           <div className="bg-[#0284c7] rounded-xl p-4 text-center shadow-md">
             <p className="text-white font-bold text-base leading-snug">
-              {program.bookingOnRequest
-                ? (en ? 'Message us on WhatsApp to confirm availability and booking details.' : 'A szabad helyekről és a foglalásról érdeklődj WhatsAppon.')
-                : (en ? 'Simple booking on WhatsApp – we organise the rest.' : 'Nem kell előre fizetni – csak gyere és élvezd az utat.')}
+              {program.requiresAdvancePayment
+                ? BOOKING_COPY[language].advanceProgram
+                : program.bookingOnRequest
+                  ? (en ? 'Message us on WhatsApp to confirm availability and booking details.' : 'A szabad helyekről és a foglalásról érdeklődj WhatsAppon.')
+                  : (en ? 'Simple booking on WhatsApp – we organise the rest.' : 'Nem kell előre fizetni – csak gyere és élvezd az utat.')}
             </p>
           </div>
 
-          {/* Existing offers keep their standard booking terms. */}
+          {/* Never show pay-on-departure terms for advance-payment programmes. */}
           {!program.bookingOnRequest && <div className="bg-white rounded-xl p-4 border border-[#e2e8f0] space-y-3">
             <div className="flex items-start gap-3">
               <div className="w-8 h-8 bg-[#e0f2fe] rounded-lg flex items-center justify-center flex-shrink-0">
@@ -102,26 +104,28 @@ export default function ProgramDetails({ program }: ProgramDetailsProps) {
                 <p className="text-[#64748b] text-xs">{en ? 'Pick-up and return at your accommodation' : 'Az ajtód elől indulunk, oda is viszünk vissza'}</p>
               </div>
             </div>
-            <div className="h-px bg-[#f1f5f9]" />
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 bg-[#fee2e2] rounded-lg flex items-center justify-center flex-shrink-0">
-                <Ban size={16} className="text-[#ef4444]" />
+            {!program.requiresAdvancePayment && <>
+              <div className="h-px bg-[#f1f5f9]" />
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 bg-[#fee2e2] rounded-lg flex items-center justify-center flex-shrink-0">
+                  <Ban size={16} className="text-[#ef4444]" />
+                </div>
+                <div>
+                  <p className="text-[#1e293b] font-semibold text-sm">{en ? 'Easy booking' : 'Nincs előrefizetés'}</p>
+                  <p className="text-[#64748b] text-xs">{en ? 'Contact us on WhatsApp to reserve your place' : 'Nem kell előre fizetni'}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-[#1e293b] font-semibold text-sm">{en ? 'Easy booking' : 'Nincs előrefizetés'}</p>
-                <p className="text-[#64748b] text-xs">{en ? 'Contact us on WhatsApp to reserve your place' : 'Nem kell előre fizetni'}</p>
+              <div className="h-px bg-[#f1f5f9]" />
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 bg-[#d1fae5] rounded-lg flex items-center justify-center flex-shrink-0">
+                  <CreditCard size={16} className="text-[#10b981]" />
+                </div>
+                <div>
+                  <p className="text-[#1e293b] font-semibold text-sm">{en ? 'Flexible payment' : 'Fizetés a program indulásakor'}</p>
+                  <p className="text-[#64748b] text-xs">Revolut / Wise / EUR / USD</p>
+                </div>
               </div>
-            </div>
-            <div className="h-px bg-[#f1f5f9]" />
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 bg-[#d1fae5] rounded-lg flex items-center justify-center flex-shrink-0">
-                <CreditCard size={16} className="text-[#10b981]" />
-              </div>
-              <div>
-                <p className="text-[#1e293b] font-semibold text-sm">{en ? 'Flexible payment' : 'Fizetés a program indulásakor'}</p>
-                <p className="text-[#64748b] text-xs">Revolut / Wise / EUR / USD</p>
-              </div>
-            </div>
+            </>}
           </div>
 
           }
@@ -298,7 +302,7 @@ export default function ProgramDetails({ program }: ProgramDetailsProps) {
           <GuestPhotoStrip programId={program.id} />
 
           {/* Program-specific information is in the description for on-request offers. */}
-          {!program.bookingOnRequest && <div className="bg-[#fff7ed] rounded-xl p-4 border border-[#fed7aa]">
+          {!program.bookingOnRequest && !program.requiresAdvancePayment && <div className="bg-[#fff7ed] rounded-xl p-4 border border-[#fed7aa]">
             <h4 className="text-[#92400e] font-bold text-sm mb-3">{en ? 'Important information' : 'Fontos információk'}</h4>
             <div className="text-[#a16207] text-sm leading-relaxed whitespace-pre-line">
               {en ? 'Please bring your hotel name, room number and a reachable phone number. The exact pick-up time is confirmed on the evening before departure. Transfer surcharges may apply from Makadi, Sahl Hasheesh and Safaga.' : IMPORTANT_INFO}
