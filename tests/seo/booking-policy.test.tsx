@@ -37,4 +37,5 @@ it.each(['hu', 'en'] as const)('shows the correct booking rules to visitors in %
   expect(important).toContain(copy.advanceGeneral);
   expect(important).toContain(copy.standardGeneral);
   expect(important).toMatch(/2006/);
+  expect(important).not.toMatch(/helyet csak a fizetés beérkezése után/i);
 });
