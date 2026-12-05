@@ -201,6 +201,23 @@ export async function exception(orderId, reason, paymentId = null) {
     body: { order_id: orderId, reason, payment_id: paymentId },
   });
 }
+export function matchesCheckout(result, c, totalCents) {
+  let url;
+  try { url = new URL(result.purchase_url); } catch { return false; }
+  const methods = result.effective_payment_method_configuration;
+  return result.account_id === c.accountId &&
+    result.mode === "payment" &&
+    /^ch_[A-Za-z0-9]+$/.test(result.id) &&
+    /^plan_[A-Za-z0-9]+$/.test(result.variant?.id) &&
+    result.variant.billing_type === "one_time" &&
+    result.variant.currency === "eur" &&
+    Math.round(result.variant.initial_price * 100) === totalCents &&
+    result.variant.adaptive_pricing_enabled === false &&
+    url.protocol === "https:" && url.hostname === "whop.com" &&
+    methods?.include_platform_defaults === false &&
+    Array.isArray(methods.enabled) &&
+    methods.enabled.length === 1 && methods.enabled[0] === "card";
+}
 export async function createCheckout(order, c, { recovery = false } = {}) {
   if (order.checkout_id) return order;
   if (
@@ -251,24 +268,7 @@ export async function createCheckout(order, c, { recovery = false } = {}) {
     c
   );
   result = await whop(`checkout_configurations/${result.id}`, {}, c);
-  const url = new URL(result.purchase_url);
-  const methods = result.effective_payment_method_configuration;
-  if (
-    result.account_id !== c.accountId ||
-    result.mode !== "payment" ||
-    !/^ch_[A-Za-z0-9]+$/.test(result.id) ||
-    !/^plan_[A-Za-z0-9]+$/.test(result.variant?.id) ||
-    result.variant.billing_type !== "one_time" ||
-    result.variant.currency !== "eur" ||
-    Math.round(result.variant.initial_price * 100) !== order.total_cents ||
-    result.variant.adaptive_pricing_enabled !== false ||
-    url.protocol !== "https:" ||
-    url.hostname !== "whop.com" ||
-    !methods ||
-    methods.include_platform_defaults !== false ||
-    methods.enabled?.some(x => x !== "card") ||
-    !methods.enabled?.includes("card")
-  ) {
+  if (!matchesCheckout(result, c, order.total_cents)) {
     await exception(order.id, "CHECKOUT_CONFIGURATION_MISMATCH");
     throw new Error("Provider checkout validation failed");
   }

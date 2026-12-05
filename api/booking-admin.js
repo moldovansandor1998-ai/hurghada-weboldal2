@@ -1,12 +1,16 @@
+import { randomUUID, createHash, timingSafeEqual } from "node:crypto";
 import { processEvent } from "../server/booking-events.js";
 import {
   enqueueConfirmation,
   deliverConfirmation,
 } from "../server/booking-email.js";
-import { fail, uuid } from "../server/booking-core.js";
+import { checkoutBody, fail, uuid } from "../server/booking-core.js";
 import {
   db,
   rpc,
+  whop,
+  matchesCheckout,
+  config as bookingConfig,
   requireAdmin,
   oneOrder,
   reconcileOrder,
@@ -86,14 +90,69 @@ function programInput(p) {
     );
   return result;
 }
+function cronAuthorized(req) {
+  const secret = process.env.CRON_SECRET;
+  const authorization = req.headers.authorization;
+  if (!secret || typeof authorization !== "string") return false;
+  const hash = s => createHash("sha256").update(s).digest();
+  return timingSafeEqual(hash(authorization), hash(`Bearer ${secret}`));
+}
+
+// Private, no-charge provider smoke check before launch. No bookings, receipts,
+// PII, payment submission, or usable checkout URL are emitted to the caller.
+async function checkoutSmoke() {
+  const c = bookingConfig({ payment: true });
+  const [program] = await db("booking_programs?slug=eq.super-safari&select=whop_product_id&limit=1", {}, c);
+  if (!/^prod_[A-Za-z0-9]+$/.test(program?.whop_product_id || ""))
+    fail(409, "SMOKE_PRODUCT_NOT_READY", "A fizetési próba terméke hiányzik.");
+  const id = randomUUID();
+  const totalCents = 2534;
+  const order = { id, total_cents: totalCents, whop_product_id: program.whop_product_id,
+    booking_code: "HP-SERVER-PROBE", program_name: "Private payment readiness check; not a reservation" };
+  let checkoutId, step = "create";
+  try {
+    const created = await whop("checkout_configurations", {
+      method: "POST", body: checkoutBody(order, c), idempotencyKey: `booking-smoke:${id}`,
+    }, c);
+    if (/^ch_[A-Za-z0-9]+$/.test(created.id) && created.account_id === c.accountId)
+      checkoutId = created.id;
+    if (!checkoutId || !/^plan_[A-Za-z0-9]+$/.test(created.variant?.id))
+      fail(502, "SMOKE_CREATE_MISMATCH", "A Whop tesztlink ellenőrzése sikertelen.");
+    step = "update";
+    await whop(`variants/${created.variant.id}`, {
+      method: "PATCH", body: { adaptive_pricing_enabled: false, allow_multiple_quantity: false },
+    }, c);
+    step = "read";
+    const current = await whop(`checkout_configurations/${checkoutId}`, {}, c);
+    if (!matchesCheckout(current, c, totalCents))
+      fail(502, "SMOKE_PRICE_NOT_VERIFIED", "A fizetési próba összege vagy beállítása eltér.");
+    step = "payment_read";
+    await whop(`payments?account_id=${encodeURIComponent(c.accountId)}&first=1`, {}, c);
+    return { ready: true, currency: "EUR", checkedCents: totalCents, checkoutClosed: true };
+  } catch (error) {
+    if (error?.code?.startsWith("SMOKE_")) throw error;
+    console.warn("BOOKING_SMOKE_PROVIDER_ERROR", step, String(error?.message || "").replace(/[^a-zA-Z0-9 :._-]/g, "").slice(0, 70));
+    fail(502,`SMOKE_PROVIDER_${step.toUpperCase()}`,"A fizetési szolgáltató tesztje sikertelen.");
+  } finally {
+    if (checkoutId) {
+      try {
+        await whop(`checkout_configurations/${checkoutId}`, { method: "DELETE" }, c);
+      } catch {
+        console.error("BOOKING_SMOKE_PRIVATE_CLEANUP_FAILED");
+        fail(502, "SMOKE_CLEANUP_REQUIRED", "A privát tesztlink lezárása ellenőrzést igényel.");
+      }
+    }
+  }
+}
 export default async function handler(req, res) {
   try {
     const maintenance = req.query?.action === "maintenance";
-    const cron =
-      maintenance &&
-      process.env.CRON_SECRET &&
-      req.headers.authorization === `Bearer ${process.env.CRON_SECRET}`;
-    if (!cron) await requireAdmin(req);
+    if (req.query?.action === "checkout-smoke") {
+      if (req.method !== "POST" || !cronAuthorized(req) || process.env.BOOKING_PAYMENTS_ENABLED === "true")
+        fail(404, "NOT_FOUND", "Az oldal nem található.");
+      return respond(res, 200, await checkoutSmoke());
+    }
+    if (!(maintenance && cronAuthorized(req))) await requireAdmin(req);
     if (maintenance && (req.method === "GET" || req.method === "POST")) {
       const events = await db(
         "booking_payment_events?processed_at=is.null&order=last_attempt_at.asc.nullsfirst&limit=3"

@@ -63,6 +63,7 @@
       ]
     }
   ],
+  "crons": [{"path": "/api/booking-admin?action=maintenance", "schedule": "*/5 * * * *"}],
   "cleanUrls": true,
   "trailingSlash": false
 }
