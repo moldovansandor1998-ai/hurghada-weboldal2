@@ -30,8 +30,16 @@ export default async function handler(req, res) {
       event.account_id !== c.accountId ||
       event.api_version !== "v1" ||
       event.api_version_date !== API_VERSION
-    )
+    ) {
+      console.warn("WHOP_WEBHOOK_SIGNED_ENVELOPE_MISMATCH", {
+        accountMatches: event.account_id === c.accountId,
+        legacyAccountMatches: event.company_id === c.accountId,
+        envelopeMatches: event.api_version === "v1",
+        dateMatches: event.api_version_date === API_VERSION,
+        datePresent: typeof event.api_version_date === "string",
+      });
       fail(400, "WRONG_ACCOUNT_OR_VERSION", "Webhook account/version mismatch");
+    }
     const supported =
       /^(payment\.(created|succeeded|failed|pending|canceled|authorized|requires_action)|refund\.(created|updated)|dispute\.(created|updated))$/.test(
         event.type

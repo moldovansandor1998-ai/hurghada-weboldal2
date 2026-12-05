@@ -41,7 +41,7 @@ describe('mounted status page with mock API',()=>{
   status={...status,bookingStatus:'confirmed',paymentStatus:'paid'};await refresh()
   expect(document.body.textContent).not.toContain('Újabb foglalás indítása')
   expect(document.querySelector('h1')?.textContent).toBe('A foglalásod visszaigazoltuk')
-  expect(document.body.textContent).toContain('A 24 órás időpont-módosítási határidő már letelt.')
+  expect(document.body.textContent).toContain('legalább 24 órával az érintett program indulása előtt írj WhatsAppon')
   expect(document.querySelector('h2')).toBeNull()
   status={...status,canReschedule:true};await refresh();await act(tick)
   expect(document.querySelector('h2')?.textContent).toContain('Időpont módosítása')
