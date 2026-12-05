@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { BarChart3, Download, KeyRound, Loader2, LogIn, LogOut, Mail, RefreshCw, Search, Send, Upload, Users } from 'lucide-react'
+import { BarChart3, CreditCard, Download, KeyRound, Loader2, LogIn, LogOut, Mail, RefreshCw, Search, Send, Upload, Users } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import AccountingAdmin from '@/pages/AccountingAdmin'
 import GuestPhotoAdmin from '@/pages/GuestPhotoAdmin'
@@ -397,11 +397,12 @@ export default function Admin() {
         <button onClick={() => supabase.auth.signOut()} className="inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm"><LogOut size={17} /> Kilépés</button>
       </div>
 
-      <div className="mb-7 inline-flex w-full rounded-2xl border bg-white p-1.5 shadow-sm sm:w-auto">
+      <nav aria-label="Admin menü" className="mb-7 flex w-full flex-wrap items-center gap-1 rounded-2xl border bg-white p-1.5 shadow-sm sm:w-fit">
+        <a href="/admin/foglalasok" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 px-4 text-sm font-bold text-emerald-900 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 sm:w-auto"><CreditCard size={18} /> Online foglalások</a>
         <button onClick={() => setAdminView('accounting')} className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition sm:flex-none ${adminView === 'accounting' ? 'bg-sky-600 text-white shadow' : 'text-slate-600 hover:bg-slate-50'}`}><BarChart3 size={18} /> Elszámolás</button>
         <button onClick={() => setAdminView('photos')} className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition sm:flex-none ${adminView === 'photos' ? 'bg-sky-600 text-white shadow' : 'text-slate-600 hover:bg-slate-50'}`}><Upload size={18} /> Vendégfotók</button>
         <button onClick={() => setAdminView('newsletter')} className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition sm:flex-none ${adminView === 'newsletter' ? 'bg-sky-600 text-white shadow' : 'text-slate-600 hover:bg-slate-50'}`}><Mail size={18} /> Hírlevél</button>
-      </div>
+      </nav>
 
       {adminView === 'accounting' ? <AccountingAdmin /> : adminView === 'photos' ? <GuestPhotoAdmin /> : <>
 
@@ -482,7 +483,6 @@ export default function Admin() {
         </div>
       </section>
 
-      <a href="/admin/foglalasok" className="mb-5 inline-block rounded-xl bg-sky-50 px-4 py-3 font-semibold text-sky-800">Kártyás foglalások</a>
       <section className="mb-8 rounded-3xl border bg-white p-5 shadow-sm sm:p-7"><div className="flex items-center justify-between gap-3"><div><h2 className="text-xl font-bold">SMS-kampány</h2><p className="text-sm text-slate-500">seven.io · alapértelmezett számos feladó · csak SMS-hozzájárulással rendelkező aktív címzettek</p></div><span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-bold text-emerald-700">{subscribers.filter(x=>x.status==='active'&&x.sms_consent&&x.phone).length} SMS címzett</span></div><textarea value={smsText} onChange={e=>setSmsText(e.target.value)} rows={4} maxLength={480} className="mt-4 w-full rounded-xl border p-4" /><div className="mt-2 text-xs text-slate-500">{smsText.length} karakter · kb. {Math.max(1,Math.ceil(smsText.length/160))} SMS-szegmens</div><div className="mt-4 rounded-2xl border bg-slate-50 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><b>SMS kézbesítési összesítő</b><div className="text-xs text-slate-500">seven.io státusz + elutasított számok hálózati diagnosztikája</div></div><button onClick={refreshSmsDiagnostics} disabled={smsDiagLoading} className="rounded-xl border bg-white px-4 py-2 text-sm font-bold">{smsDiagLoading?'Frissítés...':'Státuszok frissítése'}</button></div><div className="mt-3 flex flex-wrap gap-2">{Object.entries(smsDiag).map(([k,v])=><span key={k} className={`rounded-full px-3 py-1 text-xs font-bold ${k==='DELIVERED'?'bg-emerald-100 text-emerald-800':k==='REJECTED'||k==='FAILED'||k==='NOTDELIVERED'?'bg-red-100 text-red-800':'bg-sky-100 text-sky-800'}`}>{k}: {v}</span>)}</div></div><div className="mt-4 flex flex-col gap-2 sm:flex-row"><input value={testPhone} onChange={e=>setTestPhone(e.target.value)} placeholder="+36..." className="min-h-11 flex-1 rounded-xl border px-4"/><button disabled={smsSending} onClick={sendTestSms} className="rounded-xl border px-5 py-2 font-bold">Teszt SMS</button>{lastSms&&<button onClick={checkSmsStatus} className="rounded-xl bg-sky-50 px-5 py-2 font-bold text-sky-700">Állapot: {lastSms.status} · Frissítés</button>}<button disabled={smsSending||bookingPhones.length===0} onClick={sendBookingSmsBroadcast} className="rounded-xl bg-sky-600 px-5 py-2 font-bold text-white disabled:opacity-50">Folytatás · hátra: {bookingPhones.filter(phone=>!new Set(campaignSentPhones).has(normalizeSmsPhone(phone))).length}</button><button disabled={smsSending} onClick={sendSmsBroadcast} className="rounded-xl bg-emerald-600 px-5 py-2 font-bold text-white disabled:opacity-50">{smsSending?'Küldés...':'Küldés minden SMS címzettnek'}</button></div></section>
 
       <section className="rounded-3xl border bg-white p-5 shadow-sm sm:p-7">

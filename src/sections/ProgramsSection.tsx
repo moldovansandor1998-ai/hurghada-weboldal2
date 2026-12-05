@@ -12,6 +12,9 @@ const iconMap: Record<string, React.ElementType> = {
   Users,
 };
 
+// Sort only the public card grid; keep the canonical catalog order for other flows.
+const programsByPrice = [...programs].sort((a, b) => a.price - b.price)
+
 export default function ProgramsSection() {
   const { language } = useLanguage();
   const en = language === 'en';
@@ -30,8 +33,8 @@ export default function ProgramsSection() {
 
 
   const filteredPrograms = activeCategory === 'all'
-    ? programs
-    : programs.filter((p) => p.category === activeCategory);
+    ? programsByPrice
+    : programsByPrice.filter((p) => p.category === activeCategory);
 
   return (
     <section id="programok" className="py-16 sm:py-20 bg-white">

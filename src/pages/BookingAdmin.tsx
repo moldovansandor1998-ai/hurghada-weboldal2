@@ -1,7 +1,7 @@
 import { cairoDepartureMs } from '@/lib/bookingClient';
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { AlertTriangle, CreditCard, RefreshCw, Save } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CreditCard, RefreshCw, Save } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { programs as sitePrograms } from "@/data/programs";
 import {
@@ -324,15 +324,16 @@ export default function BookingAdmin() {
   const openExceptions =
     data?.exceptions.filter(item => !item.resolved_at) ?? [];
   return (
-    <section className="space-y-6" aria-label="Kártyás foglalások kezelése">
+    <main className="mx-auto max-w-[1200px] space-y-5 px-4 pb-12 pt-24 sm:px-6" aria-label="Online foglalások kezelése">
+      <a href="/admin" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-sky-800 hover:bg-sky-50"><ArrowLeft size={16} /> Vissza az adminhoz</a>
       <div className="rounded-3xl bg-white p-5 shadow-sm sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="flex items-center gap-2 text-xl font-bold text-slate-900">
-              <CreditCard className="h-6 w-6 text-sky-600" /> Kártyás foglalások
-            </h2>
+            <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900">
+              <CreditCard className="h-6 w-6 text-sky-600" /> Online foglalások
+            </h1>
             <p className="mt-2 text-sm text-slate-600">
-              Online kizárólag kártyával. Készpénzes egyeztetés csak WhatsAppon.
+              Itt érkeznek a bankkártyás foglalások. A WhatsAppon egyeztetett foglalások nem kerülnek ide.
             </p>
           </div>
           <button
@@ -876,6 +877,6 @@ export default function BookingAdmin() {
           </div>
         </>
       )}
-    </section>
+    </main>
   );
 }
