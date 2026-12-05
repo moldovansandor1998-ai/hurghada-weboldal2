@@ -12,9 +12,9 @@ for (const path of [...indexablePaths, '/admin', '/404']) {
 }
 // Clean URLs are served from actual build artifacts. Booking data loads
 // client-side after authentication; never render or index private data here.
-const bookingPaths=['/admin/foglalasok','/foglalas','/foglalas/allapot',...indexablePaths.filter(p=>p.startsWith('/program/')).map(p=>p.replace('/program/','/foglalas/'))];
+const bookingPaths=['/admin/latogatottsag','/admin/foglalasok','/foglalas','/foglalas/allapot',...indexablePaths.filter(p=>p.startsWith('/program/')).map(p=>p.replace('/program/','/foglalas/'))];
 for (const path of bookingPaths) {
-  const html=template.replace('<!--seo-head-->',()=>'<title>Foglalás | Hurghada Programok</title><meta name="robots" content="noindex, nofollow" />');
+  const html=template.replace('<!--seo-head-->',()=>`<title>${path === '/admin/latogatottsag' ? 'Látogatottság' : 'Foglalás'} | Hurghada Programok</title><meta name="robots" content="noindex, nofollow" />`);
   const filename=resolve('dist',path.slice(1)+'.html');
   await mkdir(dirname(filename),{recursive:true});
   await writeFile(filename,html);

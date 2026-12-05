@@ -1,3 +1,4 @@
+import { summarizeSiteAnalytics } from "../server/site-analytics.js";
 import { randomUUID, createHash, timingSafeEqual } from "node:crypto";
 import { processEvent } from "../server/booking-events.js";
 import {
@@ -146,6 +147,11 @@ async function checkoutSmoke() {
 }
 export default async function handler(req, res) {
   try {
+    if (req.query?.action === "site-analytics-prune") {
+      if (req.method !== "GET" || !cronAuthorized(req)) fail(404, "NOT_FOUND", "Az oldal nem található.");
+      await rpc("site_analytics_prune", {});
+      return respond(res, 200, { ok: true });
+    }
     const maintenance = req.query?.action === "maintenance";
     if (req.query?.action === "checkout-smoke") {
       if (req.method !== "POST" || !cronAuthorized(req) || process.env.BOOKING_PAYMENTS_ENABLED === "true")
@@ -153,6 +159,7 @@ export default async function handler(req, res) {
       return respond(res, 200, await checkoutSmoke());
     }
     if (!(maintenance && cronAuthorized(req))) await requireAdmin(req);
+    if (req.query?.action === "site-analytics" && req.method === "GET") return summarizeSiteAnalytics(req, res);
     if (maintenance && (req.method === "GET" || req.method === "POST")) {
       const events = await db(
         "booking_payment_events?processed_at=is.null&order=last_attempt_at.asc.nullsfirst&limit=3"

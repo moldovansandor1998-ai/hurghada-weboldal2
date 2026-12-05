@@ -20,7 +20,9 @@ test('every public route is readable HTML with one H1 and page-specific search m
     JSON.parse(document.querySelector('#page-schema').textContent);
     for (const anchor of document.querySelectorAll('a[href^="/"]')) {
       const target = anchor.getAttribute('href').split(/[?#]/)[0];
-      assert.ok(indexablePaths.includes(target) || target === '/admin', `${path}: broken link ${target}`);
+      const isPublishedBooking = target === "/foglalas" || (target.startsWith("/foglalas/") && indexablePaths.includes(target.replace("/foglalas/", "/program/")));
+      assert.ok(indexablePaths.includes(target) || target === '/admin' || isPublishedBooking, `${path}: broken link ${target}`);
+      if (isPublishedBooking) await access(`dist${target}.html`);
     }
     for (const image of document.querySelectorAll('img[src^="/images/"]')) {
       await access(`public${image.getAttribute('src')}`);
@@ -55,8 +57,8 @@ test('paid packages and checkout stay disabled, and testimonial assets retain th
   assert.doesNotMatch(homepage, /data:image\/webp;base64/);
 });
 
-test('booking entry points are directly loadable, private and absent from the sitemap', async () => {
- for(const path of ['/admin/foglalasok','/foglalas','/foglalas/allapot','/foglalas/orange-bay-hula-hula']){
+test('booking and analytics entry points are directly loadable, private and absent from the sitemap', async () => {
+ for(const path of ['/admin/latogatottsag','/admin/foglalasok','/foglalas','/foglalas/allapot','/foglalas/orange-bay-hula-hula']){
   const {document}=new JSDOM(await readPage(path)).window;
   assert.equal(document.querySelector('meta[name="robots"]').content,'noindex, nofollow');
   assert.ok(document.querySelector('#root'));

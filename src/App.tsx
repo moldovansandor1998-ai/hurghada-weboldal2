@@ -1,3 +1,5 @@
+import SiteAnalytics from '@/components/SiteAnalytics';
+import { lazy, Suspense } from 'react';
 import BookingPage from '@/pages/BookingPage';
 import BookingStatusPage from '@/pages/BookingStatusPage';
 import BookingAdmin from '@/pages/BookingAdmin';
@@ -25,6 +27,8 @@ import Seo from '@/components/Seo';
 import ProgramsPage from '@/pages/ProgramsPage';
 import ContactPage from '@/pages/ContactPage';
 import NotFound from '@/pages/NotFound';
+
+const AnalyticsAdmin = lazy(() => import('@/pages/AnalyticsAdmin'));
 
 function HomePage() {
   return (
@@ -59,10 +63,12 @@ export function AppRoutes() {
         <Route path="/aszf" element={<Terms />} />
         <Route path="/foglalas/allapot" element={<BookingStatusPage />} />
         <Route path="/foglalas/:programId?" element={<BookingPage />} />
+        <Route path="/admin/latogatottsag" element={<Suspense fallback={<main className="px-6 pt-28">Betöltés…</main>}><AnalyticsAdmin /></Suspense>} />
         <Route path="/admin/foglalasok" element={<BookingAdmin />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
+      <SiteAnalytics />
     </div>
   );
 }

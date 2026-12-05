@@ -46,7 +46,7 @@
       ]
     },
     {
-      "source": "/admin/foglalasok",
+      "source": "/admin/:path*",
       "headers": [
         {
           "key": "Referrer-Policy",
@@ -63,7 +63,7 @@
       ]
     }
   ],
-  "crons": [{"path": "/api/booking-admin?action=maintenance", "schedule": "*/5 * * * *"}],
+  "crons": [{"path": "/api/booking-admin?action=maintenance", "schedule": "*/5 * * * *"}, {"path": "/api/booking-admin?action=site-analytics-prune", "schedule": "42 2 * * *"}],
   "cleanUrls": true,
   "trailingSlash": false
 }
