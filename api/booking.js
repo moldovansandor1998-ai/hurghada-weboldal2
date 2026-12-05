@@ -18,6 +18,9 @@ import {
   handleError,
   enforceOrigin,
 } from "../server/booking-runtime.js";
+const charterPackages = new Set(["luxor-repulovel", "abu-szimbel-repulovel"]);
+const cardBookable = (p) => p?.enabled && p.whop_product_id &&
+  (!p.slug.endsWith("-repulovel") || charterPackages.has(p.slug));
 export const config = { api: { bodyParser: { sizeLimit: "16kb" } } };
 export default async function handler(req, res) {
   try {
@@ -41,7 +44,7 @@ export default async function handler(req, res) {
       return respond(res, 200, {
         configured: true,
         enabled: true,
-        programs: programs.filter(p => !p.slug.endsWith("-repulovel")).map(p => ({
+        programs: programs.filter(cardBookable).map(p => ({
           id: p.id,
           slug: p.slug,
           name: p.name,
@@ -67,7 +70,7 @@ export default async function handler(req, res) {
           `booking_programs?id=eq.${req.query.programId}&enabled=eq.true&limit=1`
         )
       )?.[0];
-      if (!p || p.slug?.endsWith("-repulovel")) fail(404, "PROGRAM_UNAVAILABLE", "A program nem elérhető.");
+      if (!cardBookable(p)) fail(404, "PROGRAM_UNAVAILABLE", "A program nem elérhető.");
       return respond(res, 200, {
         operatingWeekdays: p.operating_weekdays,
         departureTimes: p.departure_times,
@@ -90,7 +93,7 @@ export default async function handler(req, res) {
       const prices=await Promise.all(all.map(async (i,index)=>{
         const startsAt=await rpc("booking_validate_schedule",{p_program_id:i.programId,p_date:i.excursionDate,p_time:i.departureTime});
         const p=(await db(`booking_programs?id=eq.${i.programId}&enabled=eq.true&limit=1`))?.[0];
-        if (!p || p.slug?.endsWith("-repulovel")) fail(404,"PROGRAM_UNAVAILABLE","A program nem elérhető.");
+        if (!cardBookable(p)) fail(404,"PROGRAM_UNAVAILABLE","A program nem elérhető.");
         if(index && p.terms_version!==i.termsVersion) fail(409,"TERMS_CHANGED","A kosárban lévő program feltételei változtak.");
         return {p, startsAt, i, quote:calculateQuote(p,{...i,transferZone:selection.transferZone})};
       }));

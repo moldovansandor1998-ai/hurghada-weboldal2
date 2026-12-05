@@ -86,7 +86,7 @@ Important information:
     fullDescription: `A hurghadai szállodádtól a reptérre viszünk. A gép tervezett indulása 07:00. Luxorban Karnak templomát, a Királyok völgyét, Hatsepszut templomát és a Memnón-kolosszusokat látogatjuk meg. Az ebéd után a program végén visszaviszünk a luxori reptérre. A visszajárat tervezett indulása 19:00, Hurghadában transzfer visz a szállodádhoz.
 
 Az ár tartalmazza:
-– Oda-vissza repülőút és szállodai transzferek
+– Oda-vissza utazás magángéppel és szállodai transzferek
 – A felsorolt helyszínek meglátogatása angol nyelvű idegenvezetéssel
 – Ebéd
 
@@ -95,7 +95,7 @@ Gyermekek:
 
 Fontos információk:
 – A 07:00 és a 19:00 a járatok tervezett indulási ideje, nem a szállodai felvétel vagy érkezés ideje.
-– A szabad helyeket, a pontos időpontokat és a belépők részleteit foglalás előtt egyeztetjük.`,
+– A pontos időpontokat és a belépők részleteit WhatsAppon egyeztetjük. WhatsAppos foglalásnál a szabad helyeket is ott ellenőrizzük.`,
     english: {
       name: 'Luxor by Plane from Hurghada',
       tagline: 'A day trip by plane to Karnak Temple and the Valley of the Kings.',
@@ -107,7 +107,7 @@ Fontos információk:
       fullDescription: `Transfer from your Hurghada hotel to the airport for the planned 07:00 flight. Visit Karnak Temple, the Valley of the Kings, the Temple of Hatshepsut and the Colossi of Memnon. The planned return flight leaves Luxor at 19:00, followed by a transfer to your hotel in Hurghada.
 
 What is included:
-– Return flights and hotel transfers
+– Return travel by private aircraft and hotel transfers
 – Visits to the listed sites with an English-speaking guide
 – Lunch
 
@@ -116,7 +116,7 @@ Children:
 
 Important information:
 – 07:00 and 19:00 are planned flight departure times, not hotel pick-up or drop-off times.
-– We confirm seats, exact times and admission arrangements before booking.`,
+– We confirm exact times and admission arrangements on WhatsApp. For WhatsApp bookings, we also check availability there.`,
     },
   },
   {
@@ -137,7 +137,7 @@ Important information:
     fullDescription: `Szállodai transzferrel indulsz a hurghadai reptérre. A gép tervezett indulása 07:00 Asszuánba. Innen kb. 2,5–3 óra az út autóval Abu Szimbelig. Megnézzük II. Ramszesz nagytemplomát és a Nefertarinak szentelt kistemplomot. Az ebéd után visszautazunk Asszuánba. A visszajárat tervezett indulása 19:00, Hurghadában transzfer visz a szállodádhoz.
 
 Az ár tartalmazza:
-– Oda-vissza repülőút Hurghada és Asszuán között
+– Oda-vissza utazás magángéppel Hurghada és Asszuán között
 – Szállodai és asszuáni közúti transzferek
 – A két templom meglátogatása angol nyelvű idegenvezetéssel
 – Ebéd
@@ -147,7 +147,7 @@ Gyermekek:
 
 Fontos információk:
 – A repülő Asszuánban száll le, Abu Szimbelig autóval megyünk tovább.
-– A 07:00 és a 19:00 a járatok tervezett indulási ideje. A szabad helyeket, pontos időpontokat és a belépők részleteit foglalás előtt egyeztetjük.`,
+– A 07:00 és a 19:00 a járatok tervezett indulási ideje. A pontos időpontokat és a belépők részleteit WhatsAppon egyeztetjük. WhatsAppos foglalásnál a szabad helyeket is ott ellenőrizzük.`,
     english: {
       name: 'Abu Simbel by Plane via Aswan',
       tagline: 'Visit the rock temples of Ramesses II and Nefertari in one day, flying to Aswan.',
@@ -159,7 +159,7 @@ Fontos információk:
       fullDescription: `Transfer from your Hurghada hotel to the airport for the planned 07:00 flight to Aswan. Continue by road for around 2.5–3 hours to Abu Simbel. Visit the Great Temple of Ramesses II and the smaller temple dedicated to Nefertari. After lunch, return to Aswan for the planned 19:00 flight, then transfer to your hotel in Hurghada.
 
 What is included:
-– Return flights between Hurghada and Aswan
+– Return travel by private aircraft between Hurghada and Aswan
 – Hotel transfers and road transfers via Aswan
 – Visits to both temples with an English-speaking guide
 – Lunch
@@ -169,7 +169,7 @@ Children:
 
 Important information:
 – The flight lands in Aswan; the trip continues by road to Abu Simbel.
-– 07:00 and 19:00 are planned flight departure times. We confirm seats, exact times and admission arrangements before booking.`,
+– 07:00 and 19:00 are planned flight departure times. We confirm exact times and admission arrangements on WhatsApp. For WhatsApp bookings, we also check availability there.`,
     },
   },
   {

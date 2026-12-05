@@ -21,6 +21,9 @@ await db.exec(
     "utf8"
   )
 );
+await db.exec(await readFile(new URL(
+  "../../supabase/migrations/20261205114500_private_charter_packages.sql", import.meta.url
+), "utf8"));
 const query = (sql, p = []) => db.query(sql, p);
 const program = (
   await query(
@@ -228,6 +231,22 @@ await assert.rejects(
   /permission denied/
 );
 await db.exec("reset role");
+// Charter package is bookable only with its payment mapping and the 72h cutoff.
+const charter = (await query(`insert into booking_programs
+  (slug,name,enabled,adult_price_cents,child_price_cents,terms_version,cancellation_terms,operating_weekdays,departure_times)
+  values ('luxor-repulovel','Luxor private-aircraft package',false,25000,23500,'v1','Test terms',array[1,2,6],array['07:00'])
+  returning id`)).rows[0].id;
+const charterRequest = {...input, programId:charter, departureTime:"07:00", adults:1, children:1, infants:0,
+  expectedTotalCents:48500, idempotencyKey:"e1111111-1111-4111-8111-111111111111"};
+await assert.rejects(reserve(charterRequest),/PROGRAM_UNAVAILABLE/);
+await query("update booking_programs set enabled=true,whop_product_id='prod_test' where id=$1",[charter]);
+const charterOrder = await reserve(charterRequest);
+assert.equal(charterOrder.total_cents,48500);
+assert.match(charterOrder.program_name,/private-aircraft package/);
+const tomorrow=(await query("select to_char((now() at time zone 'Africa/Cairo')::date+1, 'YYYY-MM-DD') as d")).rows[0].d;
+await assert.rejects(query("select booking_validate_schedule($1,$2,'07:00')",[charter,tomorrow]),/DATE_UNAVAILABLE/);
+await query("update booking_programs set slug='other-repulovel' where id=$1",[charter]);
+await assert.rejects(reserve({...charterRequest,idempotencyKey:"e2222222-2222-4222-8222-222222222222"}),/PROGRAM_UNAVAILABLE/);
 console.log(
   "PASS: migration, schedule rejection, quote race, idempotency, payment ordering, duplicate payment, accounting, reschedule, email lease, RLS grants"
 );

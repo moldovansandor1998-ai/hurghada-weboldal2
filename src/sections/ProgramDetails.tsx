@@ -324,7 +324,7 @@ export default function ProgramDetails({ program }: ProgramDetailsProps) {
           }
 
           {cardSlugs.includes(program.id) && <Link reloadDocument to={`/foglalas/${program.id}`} className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl bg-sky-700 py-4 font-bold text-white"><CreditCard size={22} /> {en ? 'Book and pay by card' : 'Foglalás és kártyás fizetés'}</Link>}
-          {program.id.endsWith('-repulovel') && <Link reloadDocument to={`/foglalas/${program.id}`} className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl border border-sky-700 py-4 font-bold text-sky-800"><MessageCircle size={22} /> {en ? 'Choose a date and request booking' : 'Dátumválasztás és foglalási kérés'}</Link>}
+          {!cardSlugs.includes(program.id) && program.id.endsWith('-repulovel') && <Link reloadDocument to={`/foglalas/${program.id}`} className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl border border-sky-700 py-4 font-bold text-sky-800"><MessageCircle size={22} /> {en ? 'Choose a date and request booking' : 'Dátumválasztás és foglalási kérés'}</Link>}
           {/* WhatsApp CTA */}
           <a
             href={whatsappLink}
