@@ -51,8 +51,15 @@ export async function bookingRequest<T>(action: string, options: RequestInit = {
 export function eur(cents: number, language = 'hu') {
   return new Intl.NumberFormat(language === 'en' ? 'en-IE' : 'hu-HU', { style: 'currency', currency: 'EUR' }).format(cents / 100)
 }
+export const dateOnlyDeparture = (times: string[]) => times.length === 1 && times[0] === '00:00'
+
 export function localDeparture(value: string, language = 'hu') {
-  return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : 'hu-HU', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Africa/Cairo' }).format(new Date(value))
+  const date = new Date(value)
+  const timeZone = 'Africa/Cairo'
+  const locale = language === 'en' ? 'en-GB' : 'hu-HU'
+  const onlyDate = new Intl.DateTimeFormat('en-GB', { hour:'2-digit', minute:'2-digit', hourCycle:'h23', timeZone }).format(date) === '00:00'
+  const label = new Intl.DateTimeFormat(locale, { dateStyle:'full', ...(onlyDate ? {} : {timeStyle:'short'}), timeZone }).format(date)
+  return onlyDate ? label + (language === 'en' ? ' · time to be confirmed' : ' · időpont egyeztetéssel') : label
 }
 export function randomStatusToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('')

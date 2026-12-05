@@ -19,15 +19,18 @@ export async function enqueueConfirmation(order) {
     p_origin: process.env.BOOKING_SITE_ORIGIN,
   });
 }
+export function receiptDeparture(value) {
+  const date = new Date(value), timeZone = "Africa/Cairo";
+  const clock = new Intl.DateTimeFormat("en-GB", {timeZone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(date);
+  const dateOnly = clock === "00:00";
+  return new Intl.DateTimeFormat("hu-HU", {timeZone,dateStyle:"long",...(dateOnly?{}:{timeStyle:"short"})}).format(date) +
+    (dateOnly ? " · pontos időpont egyeztetéssel" : "");
+}
 export function receiptPayload(snapshot, token) {
-  const date = new Intl.DateTimeFormat("hu-HU", {
-    timeZone: "Africa/Cairo",
-    dateStyle: "long",
-    timeStyle: "short",
-  }).format(new Date(snapshot.starts_at));
+  const date = receiptDeparture(snapshot.starts_at);
   const link = `${snapshot.origin}/foglalas/allapot#booking=${snapshot.order_id}&token=${token}`;
   const itinerary = Array.isArray(snapshot.basket_items) && snapshot.basket_items.length>1 ?
-    "\n\nProgramok:\n"+snapshot.basket_items.map(i=>`${i.programName}: ${new Intl.DateTimeFormat("hu-HU",{dateStyle:"long",timeStyle:"short",timeZone:"Africa/Cairo"}).format(new Date(i.startsAt))} · ${i.adults+i.children+i.infants} fő`).join("\n") : "";
+    "\n\nProgramok:\n"+snapshot.basket_items.map(i=>`${i.programName}: ${receiptDeparture(i.startsAt)} · ${i.adults+i.children+i.infants} fő`).join("\n") : "";
   const contact = "https://wa.me/36206185741?text=" + encodeURIComponent(`Szia! A(z) ${snapshot.booking_code} számú foglalásommal kapcsolatban írok.`);
   const airport = snapshot.booking_offers?.airportTransfer ? "\nAz ingyenes oda-vissza reptéri transzferhez küldd el a járat adatait WhatsAppon.\n" : "";
   const multi = Array.isArray(snapshot.basket_items) && snapshot.basket_items.length > 1;

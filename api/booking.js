@@ -100,7 +100,7 @@ export default async function handler(req, res) {
       const discount=selection.couponCode ? await rpc("booking_coupon_discount",{p_code:selection.couponCode,p_subtotal:subtotal-offers.discountCents}) : 0;
       const lineItems=prices.length===1 ? first.quote.lineItems : prices.flatMap(({p,quote,startsAt})=>{
         const fee=quote.lineItems.find(x=>x.label==="Szállodai transzfer")?.amountCents??0;
-        const date=new Intl.DateTimeFormat("hu-HU",{timeZone:"Africa/Cairo",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}).format(new Date(startsAt));
+        const date=new Intl.DateTimeFormat("hu-HU",{timeZone:"Africa/Cairo",month:"short",day:"numeric",...(new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Cairo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(startsAt))==="00:00"?{}:{hour:"2-digit",minute:"2-digit"})}).format(new Date(startsAt));
         return [{label:`${p.name} · ${date}`,amountCents:quote.totalCents-fee},...(fee?[{label:"Szállodai transzfer",amountCents:fee}]:[])];
       });
       if(offers.discountCents)lineItems.push({label:"3+1 kedvezmény",amountCents:-offers.discountCents});

@@ -93,14 +93,13 @@ const euro = (cents: number) =>
   new Intl.NumberFormat("hu-HU", { style: "currency", currency: "EUR" }).format(
     cents / 100
   );
-const cairoTime = (value: string) =>
-  Number.isNaN(Date.parse(value))
-    ? value
-    : new Intl.DateTimeFormat("hu-HU", {
-        timeZone: "Africa/Cairo",
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date(value));
+const cairoTime = (value: string, respectDateMarker = false) => {
+  if (Number.isNaN(Date.parse(value))) return value;
+  const date = new Date(value), timeZone = "Africa/Cairo";
+  const dayOnly = respectDateMarker && new Intl.DateTimeFormat("en-GB",{timeZone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(date)==="00:00";
+  return new Intl.DateTimeFormat("hu-HU",{timeZone,dateStyle:"medium",...(dayOnly?{}:{timeStyle:"short"})}).format(date) +
+    (dayOnly ? " · időpont egyeztetendő" : "");
+};
 const blankProgram = (slug: string): Program => {
   const source = sitePrograms.find(item => item.id === slug) ?? sitePrograms[0];
   return {
@@ -395,7 +394,7 @@ export default function BookingAdmin() {
             const items=o.basket_items?.length?o.basket_items:[{programName:o.program_name,startsAt:o.starts_at,adults:o.adults,children:o.children,infants:o.infants}]
             return <article key={o.id} className="rounded-2xl border border-slate-200 p-4">
               <div className="flex flex-wrap justify-between gap-2"><p><b>{o.booking_code}</b> · {name}</p><span className="rounded-lg bg-sky-50 px-2 py-1 text-sm font-semibold text-sky-900">{statusLabel(o.payment_status)} · {euro(o.total_cents)}</span></div>
-              <ul className="mt-3 space-y-1 text-sm text-slate-700">{items.map((t,i)=><li key={i}>{t.programName} · {cairoTime(t.startsAt)} · {t.adults+t.children+t.infants} fő</li>)}</ul>
+              <ul className="mt-3 space-y-1 text-sm text-slate-700">{items.map((t,i)=><li key={i}>{t.programName} · {cairoTime(t.startsAt, true)} · {t.adults+t.children+t.infants} fő</li>)}</ul>
               <p className="mt-3 text-sm text-slate-700">{o.customer?.hotel||"—"} · Szoba: {room}</p>
               {o.customer?.bookingOffers?.airportTransfer&&<p className="mt-2 font-semibold text-sky-800">Ingyenes reptéri transzfer · járat egyeztetendő</p>}{!!o.customer?.bookingOffers?.discountCents&&<p className="mt-2 text-sm text-emerald-800">3+1 · {o.customer?.bookingOffers?.eligiblePeople} fő</p>}
               {o.transfer_zone==="needs_review"&&<p className="mt-2 font-semibold text-amber-800">Transzfer egyeztetendő</p>}
@@ -768,7 +767,7 @@ export default function BookingAdmin() {
                         {order.booking_code} · {order.program_name}
                       </h4>
                       <p className="mt-1 text-sm text-slate-600">
-                        {cairoTime(order.starts_at)} (Egyiptom) · {order.adults}{" "}
+                        {cairoTime(order.starts_at, true)} (Egyiptom) · {order.adults}{" "}
                         felnőtt, {order.children} gyermek, {order.infants}{" "}
                         kisgyermek
                       </p>
@@ -787,7 +786,7 @@ export default function BookingAdmin() {
                     </span>
                     {pickupAfterDispatch(order) && <span className="rounded bg-amber-100 px-2 py-1 text-amber-900">Késői foglalás · transzferidő küldendő</span>}
                   </div>
-                  {(order.basket_items?.length??0)>1 && <ul className="mt-3 space-y-1 text-sm">{order.basket_items?.map((trip,index)=><li key={index}>{trip.programName} · {cairoTime(trip.startsAt)} · {trip.adults+trip.children+trip.infants} fő</li>)}</ul>}
+                  {(order.basket_items?.length??0)>1 && <ul className="mt-3 space-y-1 text-sm">{order.basket_items?.map((trip,index)=><li key={index}>{trip.programName} · {cairoTime(trip.startsAt, true)} · {trip.adults+trip.children+trip.infants} fő</li>)}</ul>}
                   <p className="mt-3 break-words text-sm text-slate-700">
                     {order.customer?.name} · {order.customer?.email} ·{" "}
                     {order.customer?.phone}
