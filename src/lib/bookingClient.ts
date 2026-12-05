@@ -14,7 +14,7 @@ export type BookingProgram = {
   departureTimes: string[]
   bookingLeadMinutes: number
 }
-export type BookingQuote = { transferPending?: boolean; transferZone?: string; termsVersion?: string; cancellationTerms?: string; totalCents: number; currency: 'EUR'; lineItems?: { label: string; amountCents: number }[] }
+export type BookingQuote = { offers?: { discountCents:number; eligiblePeople:number; airportTransfer:boolean }; transferPending?: boolean; transferZone?: string; termsVersion?: string; cancellationTerms?: string; totalCents: number; currency: 'EUR'; lineItems?: { label: string; amountCents: number }[] }
 export type BookingStatus = {
   bookingId: string
   programId?: string

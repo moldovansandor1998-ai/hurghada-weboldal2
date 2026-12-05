@@ -123,12 +123,42 @@ revoke all on function public.booking_block_manual_coupon() from public,anon,aut
 create trigger booking_manual_guest_coupon before update of status on public.guest_vouchers for each row execute function public.booking_block_manual_coupon();
 create trigger booking_manual_news_coupon before update of discount_redeemed_at on public.newsletter_subscribers for each row execute function public.booking_block_manual_coupon();
 
+-- A 3+1 offer applies once to the shared group of four distinct departures.
+-- Eligible seats are inferred from the booked counts, never from traveller names.
+create function public.booking_basket_offer(p_items jsonb) returns jsonb
+language sql immutable security invoker set search_path=public,pg_temp as $$
+with trips as (
+ select n, (v->>'adultPriceCents')::int ap, (v->>'childPriceCents')::int cp, (v->>'infantPriceCents')::int ip,
+ (v->>'adults')::int a,(v->>'children')::int c,(v->>'infants')::int i
+ from jsonb_array_elements(p_items) with ordinality x(v,n)
+), groups as (
+ select x.n x,y.n y,z.n z,w.n w,
+ least(x.a+x.c+x.i,y.a+y.c+y.i,z.a+z.c+z.i,w.a+w.c+w.i) people,
+ least(x.a,y.a,z.a,w.a) sa,least(x.c,y.c,z.c,w.c) sc,least(x.i,y.i,z.i,w.i) si
+ from trips x join trips y on y.n>x.n join trips z on z.n>y.n join trips w on w.n>z.n
+), savings as (
+ select g.*, t.n free_line,
+   (g.sa*t.ap+g.sc*t.cp+g.si*t.ip+
+    coalesce((select sum(price*take)::int from (
+       select price, greatest(least(qty,g.people-g.sa-g.sc-g.si-coalesce(sum(qty) over(order by price,kind rows between unbounded preceding and 1 preceding),0)),0)::int take
+       from (values (t.ap,t.a-g.sa,1),(t.cp,t.c-g.sc,2),(t.ip,t.i-g.si,3)) v(price,qty,kind)
+    ) residual),0))::integer cents
+ from groups g join trips t on t.n in (g.x,g.y,g.z,g.w)
+)
+, cheapest_per_group as (select distinct on (x,y,z,w) * from savings order by x,y,z,w,cents asc,free_line asc)
+, choice as (select * from cheapest_per_group order by people desc,cents desc,x,y,z,w limit 1)
+select jsonb_build_object('discountCents',coalesce((select cents from choice),0),'eligiblePeople',coalesce((select people from choice),0),
+'freeLine', (select free_line from choice),'airportTransfer',(select count(*)>=4 and coalesce(max(a+c+i),0)>=5 from trips))
+$$;
+revoke all on function public.booking_basket_offer(jsonb) from public,anon,authenticated;
+grant execute on function public.booking_basket_offer(jsonb) to service_role;
+
 create function public.booking_reserve(p_request jsonb,p_request_hash text,p_token_hash text,p_client_hash text)
 returns jsonb language plpgsql security invoker set search_path=public,pg_temp as $$
 declare o booking_orders; p booking_programs; q booking_programs; starts timestamptz; earliest timestamptz; cutoff timestamptz;
  a integer; c integer; i integer; people integer; transfer_people integer; transfer integer; total bigint:=0; subtotal bigint:=0; line_total bigint;
  lines jsonb:='[]'; details jsonb:='[]'; selections jsonb; item jsonb; item_starts timestamptz; item_cutoff timestamptz;
- coupon text; discount integer:=0; names text:='';
+ coupon text; discount integer:=0; names text:=''; promotion jsonb; promo_cents integer;
 begin
   perform pg_advisory_xact_lock(hashtextextended(p_request->>'idempotencyKey',0));
   select * into o from booking_orders where idempotency_key=(p_request->>'idempotencyKey')::uuid;
@@ -163,10 +193,16 @@ begin
     line_total:=a::bigint*q.adult_price_cents+c::bigint*coalesce(q.child_price_cents,0)+i::bigint*coalesce(q.infant_price_cents,0);
     subtotal:=subtotal+line_total; total:=total+line_total+transfer;
     if total>1000000000 then raise exception 'INVALID_COUNTS'; end if;
-    details:=details||jsonb_build_array(jsonb_build_object('programId',q.id,'programName',q.name,'startsAt',item_starts,'adults',a,'children',c,'infants',i,'programCents',line_total,'transferCents',transfer,'terms',q.cancellation_terms,'termsVersion',q.terms_version));
+    details:=details||jsonb_build_array(jsonb_build_object('programId',q.id,'programName',q.name,'startsAt',item_starts,'adults',a,'children',c,'infants',i,'programCents',line_total,'adultPriceCents',q.adult_price_cents,'childPriceCents',coalesce(q.child_price_cents,0),'infantPriceCents',coalesce(q.infant_price_cents,0),'transferCents',transfer,'terms',q.cancellation_terms,'termsVersion',q.terms_version));
     lines:=lines||jsonb_build_array(jsonb_build_object('label',q.name,'amountCents',line_total),jsonb_build_object('label','Szállodai transzfer','amountCents',transfer));
     names:=concat_ws(' + ',nullif(names,''),q.name);
   end loop;
+  promotion:=booking_basket_offer(details);
+  promo_cents:=(promotion->>'discountCents')::integer;
+  if promo_cents>0 then
+    total:=total-promo_cents; subtotal:=subtotal-promo_cents;
+    lines:=lines||jsonb_build_array(jsonb_build_object('label','3+1 kedvezmény','amountCents',-promo_cents));
+  end if;
   coupon:=nullif(p_request->>'couponCode','');
   if coupon is not null then
     discount:=booking_coupon_discount(coupon,subtotal::integer);
@@ -178,7 +214,7 @@ begin
   end if;
   if total<>(p_request->>'expectedTotalCents')::integer then raise exception 'PRICE_CHANGED'; end if;
   insert into booking_orders(idempotency_key,request_hash,status_token_hash,program_id,program_name,starts_at,whop_product_id,adults,children,infants,transfer_zone,customer,total_cents,line_items,terms_version,cancellation_terms,client_hash,checkout_expires_at,basket_items)
-  values((p_request->>'idempotencyKey')::uuid,p_request_hash,p_token_hash,p.id,left(names,200),earliest,p.whop_product_id,(p_request->>'adults')::integer,(p_request->>'children')::integer,(p_request->>'infants')::integer,p_request->>'transferZone',p_request->'customer',total,lines,p.terms_version,p.cancellation_terms,p_client_hash,least(now()+interval '20 minutes',cutoff),details) returning * into o;
+  values((p_request->>'idempotencyKey')::uuid,p_request_hash,p_token_hash,p.id,left(names,200),earliest,p.whop_product_id,(p_request->>'adults')::integer,(p_request->>'children')::integer,(p_request->>'infants')::integer,p_request->>'transferZone',(p_request->'customer')||jsonb_build_object('bookingOffers',promotion),total,lines,p.terms_version,p.cancellation_terms,p_client_hash,least(now()+interval '20 minutes',cutoff),details) returning * into o;
   if coupon is not null then insert into booking_coupon_holds(code,order_id,discount_cents) values(coupon,o.id,discount); end if;
   return to_jsonb(o);
 end $$;
@@ -323,7 +359,7 @@ begin
  if exists(select 1 from booking_email_outbox where order_id=o.id) then return; end if;
  update booking_orders set receipt_token_hash=p_token_hash where id=o.id;
  insert into booking_email_outbox(order_id,token_hash,snapshot) values(o.id,p_token_hash,jsonb_build_object(
- 'order_id',o.id,'booking_code',o.booking_code,'origin',p_origin,'email',o.customer->>'email','name',o.customer->>'name','hotel',o.customer->>'hotel',
+ 'order_id',o.id,'booking_code',o.booking_code,'origin',p_origin,'email',o.customer->>'email','name',o.customer->>'name','hotel',o.customer->>'hotel','booking_offers',o.customer->'bookingOffers',
  'program_name',o.program_name,'basket_items',o.basket_items,'starts_at',o.starts_at,'adults',o.adults,'children',o.children,'infants',o.infants,'total_cents',o.total_cents,'terms_version',o.terms_version,'cancellation_terms',o.cancellation_terms));
 end $$;
 create function public.booking_claim_email(p_order_id uuid) returns jsonb
