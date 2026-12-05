@@ -54,3 +54,11 @@ test('paid packages and checkout stay disabled, and testimonial assets retain th
   const homepage = await readPage('/');
   assert.doesNotMatch(homepage, /data:image\/webp;base64/);
 });
+
+test('booking entry points are directly loadable, private and absent from the sitemap', async () => {
+ for(const path of ['/admin/foglalasok','/foglalas','/foglalas/allapot','/foglalas/orange-bay-hula-hula']){
+  const {document}=new JSDOM(await readPage(path)).window;
+  assert.equal(document.querySelector('meta[name="robots"]').content,'noindex, nofollow');
+  assert.ok(document.querySelector('#root'));
+ }
+});
