@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { MessageCircle, Info, Clock, Calendar } from 'lucide-react';
+import { MessageCircle, Info, Clock, Calendar, CreditCard } from 'lucide-react';
 import type { Program } from '@/data/programs';
 import { WHATSAPP_NUMBER, BOOKING_COPY } from '@/data/programs';
 import { localizeProgram, useLanguage } from '@/lib/i18n';
@@ -7,9 +7,10 @@ import { localizeProgram, useLanguage } from '@/lib/i18n';
 interface ProgramCardProps {
   program: Program;
   index: number;
+  cardBookable?: boolean;
 }
 
-export default function ProgramCard({ program, index }: ProgramCardProps) {
+export default function ProgramCard({ program, index, cardBookable = false }: ProgramCardProps) {
   const { language } = useLanguage();
   const shown = localizeProgram(program, language);
   const en = language === 'en';
@@ -120,6 +121,22 @@ export default function ProgramCard({ program, index }: ProgramCardProps) {
 
         {/* Buttons */}
         <div className="flex flex-col gap-2 mt-auto">
+          {cardBookable ? (
+            <Link
+              reloadDocument
+              to={`/foglalas/${program.id}`}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-sky-700 px-3 py-2.5 text-center text-sm font-bold text-white transition-colors hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2"
+            >
+              <CreditCard size={19} className="shrink-0" aria-hidden="true" />
+              {en ? 'Book and pay by card now' : 'Foglalás és azonnali kártyás fizetés'}
+            </Link>
+          ) : program.id.endsWith('-repulovel') ? (
+            <Link reloadDocument to={`/foglalas/${program.id}`} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-sky-600 px-3 py-2.5 text-center text-sm font-semibold text-sky-800">
+              <Calendar size={17} className="shrink-0" aria-hidden="true" />
+              {en ? 'Choose date and request booking' : 'Dátumválasztás és foglalási kérés'}
+            </Link>
+          ) : null}
+
           <Link
             to={`/program/${program.id}`}
             className="inline-flex items-center justify-center gap-1.5 text-[#0284c7] hover:text-white hover:bg-[#0284c7] font-medium text-sm py-2.5 transition-all border border-[#0284c7]/30 rounded-lg hover:border-[#0284c7]"

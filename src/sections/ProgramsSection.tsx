@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { bookingRequest } from '@/lib/bookingClient';
 import { Anchor, Sun, Landmark, Users, LayoutGrid } from 'lucide-react';
 import { programs, categories } from '@/data/programs';
 import ProgramCard from './ProgramCard';
@@ -15,6 +16,18 @@ export default function ProgramsSection() {
   const { language } = useLanguage();
   const en = language === 'en';
   const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [cardSlugs, setCardSlugs] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    const controller = new AbortController();
+    bookingRequest<{ enabled: boolean; programs: { slug: string }[] }>('catalog', { signal: controller.signal })
+      .then(({enabled, programs}) => {
+        if (!controller.signal.aborted)
+          setCardSlugs(new Set(enabled ? programs.map(p => p.slug) : []));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
 
   const filteredPrograms = activeCategory === 'all'
     ? programs
@@ -73,6 +86,7 @@ export default function ProgramsSection() {
               key={program.id}
               program={program}
               index={idx}
+              cardBookable={cardSlugs.has(program.id)}
             />
           ))}
         </div>
