@@ -117,16 +117,16 @@ export default function SiteAnalytics() {
   }, [choice, isPublic, pathname])
   if (!isPublic || !ready) return null
   const choose = (next: 'allow' | 'deny') => { saveChoice(next); setChoice(next); setSettings(false) }
-  if (choice && !settings) return <div className="border-t border-slate-200 bg-slate-50 py-2 text-center">
-    <button type="button" onClick={() => setSettings(true)} className="min-h-8 px-3 text-xs font-semibold text-slate-600 underline underline-offset-4">{en ? 'Analytics settings' : 'Statisztikai beállítások'}</button>
+  if (!settings) return <div className="border-t border-slate-200 bg-slate-50 py-2 text-center">
+    <button type="button" aria-expanded={false} onClick={() => setSettings(true)} className="min-h-8 px-3 text-xs font-semibold text-slate-600 underline underline-offset-4">{en ? 'Analytics settings' : 'Statisztikai beállítások'}</button>
   </div>
-  return <aside aria-label={en ? 'Optional analytics' : 'Opcionális látogatottságmérés'} className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-4 text-slate-800 shadow-xl sm:p-5">
-    <p className="text-sm font-bold">{en ? 'Help us improve the site?' : 'Segítesz jobbá tenni az oldalt?'}</p>
+  return <aside aria-label={en ? 'Optional analytics' : 'Opcionális látogatottságmérés'} className="border-t border-slate-200 bg-slate-50 text-slate-800"><div className="mx-auto max-w-xl px-4 py-5 sm:px-6">
+    <p className="text-sm font-bold">{en ? 'Analytics settings' : 'Statisztikai beállítások'}</p>
     <p className="mt-1 text-xs leading-relaxed text-slate-600">{en ? 'Optional analytics measures which pages visitors use and how long they are active. You can use the site either way.' : 'Az opcionális mérés megmutatja, melyik oldalakat használják a látogatók és mennyi ideig aktívak. Az oldal döntéstől függetlenül használható.'} <Link to="/aszf#statisztika" className="font-semibold underline">{en ? 'Details' : 'Részletek'}</Link></p>
     <div className="mt-3 flex flex-wrap items-center gap-2">
       <button type="button" onClick={() => choose('deny')} className="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold hover:bg-slate-50">{en ? 'No thanks' : 'Nem kérem'}</button>
       <button type="button" onClick={() => choose('allow')} className="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold hover:bg-slate-50">{en ? 'Allow analytics' : 'Mérés engedélyezése'}</button>
       {settings && <button type="button" className="min-h-10 px-2 text-sm underline" onClick={() => setSettings(false)}>{en ? 'Close' : 'Bezárás'}</button>}
     </div>
-  </aside>
+  </div></aside>
 }
