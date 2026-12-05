@@ -93,4 +93,27 @@ describe('mounted status page with mock API',()=>{
   await act(async()=>root.unmount());dom.window.close()
  })
 
+ it('opens the mobile add-program picker immediately and updates the basket',async()=>{
+  const {JSDOM}=require(jsdomPath)
+  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/foglalas/quad-safari'})
+  for(const key of ['window','document','navigator','sessionStorage','HTMLElement']) vi.stubGlobal(key,dom.window[key])
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true)
+  const base={currency:'EUR',childPriceCents:null,infantPriceCents:null,operatingWeekdays:[0,1,2,3,4,5,6],departureTimes:['08:00'],termsVersion:'v1',cancellationTerms:'Test terms'}
+  const programs=[{...base,id:'one',slug:'quad-safari',name:'Quad Safari',adultPriceCents:2500},{...base,id:'two',slug:'orange-bay',name:'Orange Bay',adultPriceCents:4000}]
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({enabled:true,programs}))))
+  const root=createRoot(document.getElementById('root')!)
+  await act(async()=>root.render(<MemoryRouter initialEntries={['/foglalas/quad-safari']}><Routes><Route path="/foglalas/:programId" element={<BookingPage />} /></Routes></MemoryRouter>))
+  const mobileBar=document.querySelector('form > .fixed')!
+  expect(mobileBar.querySelector('a')?.getAttribute('href')).toBe('#booking-summary')
+  await act(async()=>mobileBar.querySelector('button')!.click())
+  expect(document.querySelector('input[aria-label="Program keresése"]')).not.toBeNull()
+  expect(document.querySelector('aside')?.textContent).toContain('kiválasztásra váró')
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-program-card="orange-bay"]')!.click())
+  expect(document.querySelector('aside ul')?.textContent).toContain('Orange Bay')
+  expect(document.querySelector('aside')?.textContent).not.toContain('kiválasztásra váró')
+  expect(mobileBar.textContent).toContain('65')
+  expect(document.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true)
+  await act(async()=>root.unmount());dom.window.close()
+ })
+
 })
