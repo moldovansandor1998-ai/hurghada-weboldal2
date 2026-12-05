@@ -11,7 +11,8 @@
     "check": "tsc -b",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:seo": "vitest run tests/seo/ && node --test scripts/check-seo-output.mjs"
+    "test:seo": "vitest run tests/seo/ && node --test scripts/check-seo-output.mjs",
+    "test:booking": "vitest run tests/backend tests/booking-ui && node tests/backend/database-check.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -61,7 +62,8 @@
     "vaul": "^1.1.2",
     "zod": "^4.3.5",
     "@tanstack/react-query": "^5.90.16",
-    "@supabase/supabase-js": "^2.109.0"
+    "@supabase/supabase-js": "^2.109.0",
+    "@vercel/functions": "3.10.6"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
@@ -84,6 +86,7 @@
     "esbuild": "^0.27.2",
     "prettier": "^3.7.4",
     "vitest": "^4.0.16",
-    "jsdom": "^27.2.0"
+    "jsdom": "27.2.0",
+    "@electric-sql/pglite": "0.3.14"
   }
 }

@@ -105,10 +105,10 @@ export default function ProgramCard({ program, index }: ProgramCardProps) {
             {en ? 'Hotel transfer' : 'Hotel–hotel transzfer'}
           </span>
           <span className="text-[10px] font-semibold text-[#059669] bg-[#d1fae5] rounded-full px-2 py-0.5">
-            {program.requiresAdvancePayment ? BOOKING_COPY[language].advanceTitle : (en ? 'No prepayment required' : 'Nincs előrefizetés')}
+            {program.requiresAdvancePayment ? BOOKING_COPY[language].advanceTitle : (en ? 'No prepayment required' : 'Készpénznél nincs előrefizetés')}
           </span>
           {!program.requiresAdvancePayment && <span className="text-[10px] font-semibold text-[#d97706] bg-[#fef3c7] rounded-full px-2 py-0.5">
-            {en ? 'Easy payment' : 'Fizetés induláskor'}
+            {en ? 'Easy payment' : 'Készpénz: fizetés induláskor'}
           </span>}
         </div>
 
