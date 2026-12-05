@@ -163,6 +163,14 @@ function CardBookingForm({ program:initialProgram,catalog }: { program: BookingP
         })}
         <button type="button" className="mt-3 rounded-lg bg-sky-50 px-4 py-2 font-bold text-sky-800" disabled={submitting||extras.length>=7} onClick={()=>{setTermsAccepted(false);setExtras(rows=>[...rows,{...emptyTrip,adults:counts.adults}])}}>{en?'+ Add another excursion':'+ Még egy program hozzáadása'}</button>
       </section>
+      <section className="rounded-3xl border border-sky-200 bg-sky-50 p-5" aria-label={en?'Booking offers':'Foglalási ajánlatok'}>
+        <h2 className="text-lg font-bold">{en?'Booking offers':'Foglalási ajánlatok'}</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <article className="rounded-xl bg-white p-3"><h3 className="font-semibold">{en?'Free return airport transfer':'Ingyenes oda-vissza reptéri transzfer'}</h3><p className="mt-1 text-sm text-slate-700">{en?'At least 5 guests and 4 excursions. Flight and hotel details are confirmed on WhatsApp.':'Minimum 5 fő és 4 program. A járatot és az időpontot WhatsAppon egyeztetjük.'}</p></article>
+          <article className="rounded-xl bg-white p-3"><h3 className="font-semibold">{en?'3+1 excursion offer':'3+1 akció'}</h3><p className="mt-1 text-sm text-slate-700">{en?'Book four excursions and the cheapest excursion is free. Not valid with package rates. Confirm the discount before paying.':'Négy programból a legolcsóbb ingyenes. Csomagárral nem vonható össze. A kedvezményt fizetés előtt egyeztetjük.'}</p></article>
+        </div>
+        <a className="mt-3 inline-block text-sm font-semibold text-emerald-800 underline" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${WHATSAPP_NUMBER.replace('+','')}?text=${encodeURIComponent(en?'Hi! I would like to ask about the 3+1 excursion offer or the free airport transfer.':'Szia! A 3+1 akcióról vagy az ingyenes reptéri transzferről szeretnék egyeztetni.')}`}>{en?'Ask about an offer on WhatsApp':'Egyeztetés az ajánlatokról WhatsAppon'}</a>
+      </section>
       <section className="rounded-3xl border bg-white p-5 shadow-sm sm:p-7"><Step number="2" title={en ? 'Hotel pick-up and contact' : 'Szállodai transzfer és elérhetőség'} /><div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label={en ? 'Hotel name' : 'Szálloda neve'}><input required autoComplete="organization" maxLength={160} value={customer.hotel} onChange={(event) => setCustomer({ ...customer, hotel: event.target.value })} className={inputClass} disabled={submitting} /></Field>
         <div><Field label={en ? 'Room number' : 'Szobaszám'}><input required={!customer.roomPending} maxLength={30} value={customer.room} onChange={(event) => setCustomer({ ...customer, room: event.target.value })} className={inputClass} disabled={submitting || customer.roomPending} /></Field>
