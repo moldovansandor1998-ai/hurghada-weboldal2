@@ -41,11 +41,12 @@ type Order = {
     email?: string;
     phone?: string;
     hotel?: string;
-    room?: string;
+    room?: string; roomPending?: boolean;
   };
   total_cents: number;
   booking_status: string;
   transfer_zone?: string;
+  basket_items?: {programName:string;startsAt:string;adults:number;children:number;infants:number}[];
   provider_paid_at?: string;
   payment_status: string;
   created_at: string;
@@ -759,12 +760,13 @@ export default function BookingAdmin() {
                     </span>
                     {pickupAfterDispatch(order) && <span className="rounded bg-amber-100 px-2 py-1 text-amber-900">Késői foglalás · transzferidő küldendő</span>}
                   </div>
+                  {(order.basket_items?.length??0)>1 && <ul className="mt-3 space-y-1 text-sm">{order.basket_items?.map((trip,index)=><li key={index}>{trip.programName} · {cairoTime(trip.startsAt)} · {trip.adults+trip.children+trip.infants} fő</li>)}</ul>}
                   <p className="mt-3 break-words text-sm text-slate-700">
                     {order.customer?.name} · {order.customer?.email} ·{" "}
                     {order.customer?.phone}
                     <br />
                     Hotel: {order.customer?.hotel || "—"} · Szoba:{" "}
-                    {order.customer?.room || "—"}
+                    {order.customer?.roomPending ? "WhatsAppon pótolandó" : order.customer?.room || "—"}
                   </p>
                   {order.checkout_expires_at && (
                     <p className="mt-2 text-xs text-slate-500">

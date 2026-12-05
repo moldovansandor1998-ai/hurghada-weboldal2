@@ -36,6 +36,7 @@ const checkout = {
     phone: "+36123456789",
     hotel: "Test Hotel",
     room: "",
+    roomPending: true,
   },
 };
 const program = {
@@ -277,3 +278,8 @@ it('uses the payment time, not delayed webhook or provider update time, for cuto
   expect(verifyPayment({...delayed,paid_at:'2026-12-05T20:00:01Z'},hold,'biz_test').review).toBe(true)
   expect(verifyPayment({...delayed,paid_at:null},hold,'biz_test').review).toBe(true)
 })
+
+it("requires a room number or explicit WhatsApp follow-up",()=>{
+  expect(()=>parseCheckout({...checkout,customer:{...checkout.customer,roomPending:false}})).toThrow(/szobaszámot/);
+  expect(parseCheckout({...checkout,customer:{...checkout.customer,room:"B-204",roomPending:false}}).customer.room).toBe("B-204");
+});

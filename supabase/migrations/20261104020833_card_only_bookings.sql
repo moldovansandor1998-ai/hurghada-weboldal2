@@ -21,7 +21,7 @@ create table public.booking_orders (
   program_id uuid not null references public.booking_programs, program_name text not null, starts_at timestamptz not null,
   whop_product_id text not null, adults integer not null check(adults>0), children integer not null check(children>=0), infants integer not null check(infants>=0),
   transfer_zone text not null, customer jsonb not null, total_cents integer not null check(total_cents>0),
-  line_items jsonb not null, terms_version text not null, cancellation_terms text not null, terms_accepted_at timestamptz not null default now(),
+  line_items jsonb not null, basket_items jsonb not null default '[]', terms_version text not null, cancellation_terms text not null, terms_accepted_at timestamptz not null default now(),
   supplier_cost_cents integer check(supplier_cost_cents >= 0),
   booking_status text not null default 'held' check(booking_status in ('held','confirmed','needs_review','cancelled')),
   payment_status text not null default 'pending' check(payment_status in ('pending','paid','failed','partially_refunded','refunded')),
@@ -73,9 +73,62 @@ begin
   if starts<=now()+make_interval(mins=>greatest(p.booking_lead_minutes,case when p.slug='mahmya-island' or p.slug like '%-repulovel' then 4320 else 840 end)) then raise exception 'DATE_UNAVAILABLE'; end if;
   return starts;
 end $$;
+-- Coupon codes are single-use across card and manual redemptions.
+create table public.booking_coupon_holds (
+ code text primary key, order_id uuid not null references public.booking_orders,
+ discount_cents integer not null check(discount_cents>0)
+);
+alter table public.booking_coupon_holds enable row level security;
+revoke all on public.booking_coupon_holds from public,anon,authenticated;
+grant all on public.booking_coupon_holds to service_role;
+create function public.booking_coupon_discount(p_code text,p_subtotal integer) returns integer
+language plpgsql security invoker set search_path=public,pg_temp as $$
+declare v public.guest_vouchers; n public.newsletter_subscribers; cents integer;
+begin
+ if p_code is null or p_code='' then return 0; end if;
+ if p_code !~ '^[A-Z0-9-]{4,48}$' then raise exception 'COUPON_UNAVAILABLE'; end if;
+ select * into v from guest_vouchers where upper(trim(code))=p_code for update;
+ if found then
+   if v.status in ('redeemed','expired','invalidated') or v.expires_at<=now() then raise exception 'COUPON_UNAVAILABLE'; end if;
+   cents:=round(v.value_eur*100);
+ else
+   select * into n from newsletter_subscribers where upper(trim(discount_code))=p_code for update;
+   if not found or n.discount_redeemed_at is not null or n.discount_expires_at<=now() then raise exception 'COUPON_UNAVAILABLE'; end if;
+   cents:=round(p_subtotal::numeric*coalesce(n.discount_percent,5)/100);
+ end if;
+ if cents is null or cents<=0 or cents>=p_subtotal then raise exception 'COUPON_UNAVAILABLE'; end if;
+ return cents;
+end $$;
+revoke all on function public.booking_coupon_discount(text,integer) from public,anon,authenticated;
+grant execute on function public.booking_coupon_discount(text,integer) to service_role;
+-- Called for manual voucher writes too so a live card checkout cannot race cash redemption.
+create function public.booking_block_manual_coupon() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare key text; active_order uuid;
+begin
+ if tg_table_name='guest_vouchers' then
+   if old.status='redeemed' or new.status<>'redeemed' then return new; end if;
+   key:=upper(trim(old.code));
+ else
+   if old.discount_redeemed_at is not null or new.discount_redeemed_at is null then return new; end if;
+   key:=upper(trim(old.discount_code));
+ end if;
+ select h.order_id into active_order from booking_coupon_holds h join booking_orders o on o.id=h.order_id
+ where h.code=key and not(o.checkout_started_at is null and o.checkout_expires_at<=now())
+ and not(o.checkout_disabled_at is not null and o.payment_status in ('pending','failed','refunded'));
+ if found and coalesce(current_setting('role',true),'')<>'service_role' then raise exception 'coupon held for card booking'; end if;
+ return new;
+end $$;
+revoke all on function public.booking_block_manual_coupon() from public,anon,authenticated;
+create trigger booking_manual_guest_coupon before update of status on public.guest_vouchers for each row execute function public.booking_block_manual_coupon();
+create trigger booking_manual_news_coupon before update of discount_redeemed_at on public.newsletter_subscribers for each row execute function public.booking_block_manual_coupon();
+
 create function public.booking_reserve(p_request jsonb,p_request_hash text,p_token_hash text,p_client_hash text)
 returns jsonb language plpgsql security invoker set search_path=public,pg_temp as $$
-declare o booking_orders; p booking_programs; starts timestamptz; a integer; c integer; i integer; people integer; transfer_people integer; transfer integer; total bigint; lines jsonb;
+declare o booking_orders; p booking_programs; q booking_programs; starts timestamptz; earliest timestamptz; cutoff timestamptz;
+ a integer; c integer; i integer; people integer; transfer_people integer; transfer integer; total bigint:=0; subtotal bigint:=0; line_total bigint;
+ lines jsonb:='[]'; details jsonb:='[]'; selections jsonb; item jsonb; item_starts timestamptz; item_cutoff timestamptz;
+ coupon text; discount integer:=0; names text:='';
 begin
   perform pg_advisory_xact_lock(hashtextextended(p_request->>'idempotencyKey',0));
   select * into o from booking_orders where idempotency_key=(p_request->>'idempotencyKey')::uuid;
@@ -85,22 +138,48 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtextextended(p_client_hash,1));
   if (select count(*) from booking_orders where client_hash=p_client_hash and created_at>now()-interval '1 hour')>=20 then raise exception 'RATE_LIMIT'; end if;
-  select * into p from booking_programs where id=(p_request->>'programId')::uuid for share;
-  if not found or not p.enabled or p.slug like '%-repulovel' then raise exception 'PROGRAM_UNAVAILABLE'; end if;
-  starts:=booking_validate_schedule(p.id,p_request->>'excursionDate',p_request->>'departureTime');
+  select * into p from booking_programs where id=(p_request->>'programId')::uuid;
+  if not found or not p.enabled then raise exception 'PROGRAM_UNAVAILABLE'; end if;
   if p_request->>'termsVersion'<>p.terms_version or p_request->>'termsAccepted'<>'true' then raise exception 'TERMS_CHANGED'; end if;
-  a:=(p_request->>'adults')::integer;c:=(p_request->>'children')::integer;i:=(p_request->>'infants')::integer;people:=a+c+i;
-  if a<1 or c<0 or i<0 or people>10000 then raise exception 'INVALID_COUNTS'; end if;
-  if (c>0 and p.child_price_cents is null) or (i>0 and p.infant_price_cents is null) then raise exception 'RATE_UNAVAILABLE'; end if;
   if coalesce(p_request->>'transferZone','') not in ('hurghada','makadi','sahl_hasheesh','safaga','el_gouna','needs_review') then raise exception 'INVALID_ZONE'; end if;
-  transfer_people:=a+c+case when p.transfer_infants_count then i else 0 end;
-  transfer:=case when p_request->>'transferZone' in ('hurghada','needs_review') then 0 when transfer_people<=4 then 1000 when transfer_people<=6 then 1500 else 2500 end;
-  total:=a::bigint*p.adult_price_cents+c::bigint*coalesce(p.child_price_cents,0)+i::bigint*coalesce(p.infant_price_cents,0)+transfer;
-  if total>1000000000 then raise exception 'INVALID_COUNTS'; end if;
+  selections:=jsonb_build_array(p_request)||coalesce(p_request->'additionalSelections','[]');
+  if jsonb_typeof(selections)<>'array' or jsonb_array_length(selections)>8 then raise exception 'INVALID_COUNTS'; end if;
+  -- Deterministic lock order prevents opposite-order carts from deadlocking.
+  perform id from booking_programs where id in (select (v->>'programId')::uuid from jsonb_array_elements(selections) v) order by id for share;
+  select * into p from booking_programs where id=(p_request->>'programId')::uuid;
+  for item in select value from jsonb_array_elements(selections) loop
+    select * into q from booking_programs where id=(item->>'programId')::uuid;
+    if not found or not q.enabled or q.slug like '%-repulovel' then raise exception 'PROGRAM_UNAVAILABLE'; end if;
+    if item->>'termsVersion' is distinct from q.terms_version then raise exception 'TERMS_CHANGED'; end if;
+    item_starts:=booking_validate_schedule(q.id,item->>'excursionDate',item->>'departureTime');
+    if exists(select 1 from jsonb_array_elements(details) d where d->>'programId'=q.id::text and (d->>'startsAt')::timestamptz=item_starts) then raise exception 'DATE_UNAVAILABLE'; end if;
+    item_cutoff:=item_starts-make_interval(mins=>greatest(q.booking_lead_minutes,case when q.slug='mahmya-island' or q.slug like '%-repulovel' then 4320 else 840 end));
+    earliest:=least(earliest,item_starts); cutoff:=least(cutoff,item_cutoff);
+    a:=(item->>'adults')::integer;c:=(item->>'children')::integer;i:=(item->>'infants')::integer;people:=a+c+i;
+    if a<1 or c<0 or i<0 or people>10000 then raise exception 'INVALID_COUNTS'; end if;
+    if (c>0 and q.child_price_cents is null) or (i>0 and q.infant_price_cents is null) then raise exception 'RATE_UNAVAILABLE'; end if;
+    transfer_people:=a+c+case when q.transfer_infants_count then i else 0 end;
+    transfer:=case when p_request->>'transferZone' in ('hurghada','needs_review') then 0 when transfer_people<=4 then 1000 when transfer_people<=6 then 1500 else 2500 end;
+    line_total:=a::bigint*q.adult_price_cents+c::bigint*coalesce(q.child_price_cents,0)+i::bigint*coalesce(q.infant_price_cents,0);
+    subtotal:=subtotal+line_total; total:=total+line_total+transfer;
+    if total>1000000000 then raise exception 'INVALID_COUNTS'; end if;
+    details:=details||jsonb_build_array(jsonb_build_object('programId',q.id,'programName',q.name,'startsAt',item_starts,'adults',a,'children',c,'infants',i,'programCents',line_total,'transferCents',transfer,'terms',q.cancellation_terms,'termsVersion',q.terms_version));
+    lines:=lines||jsonb_build_array(jsonb_build_object('label',q.name,'amountCents',line_total),jsonb_build_object('label','Szállodai transzfer','amountCents',transfer));
+    names:=concat_ws(' + ',nullif(names,''),q.name);
+  end loop;
+  coupon:=nullif(p_request->>'couponCode','');
+  if coupon is not null then
+    discount:=booking_coupon_discount(coupon,subtotal::integer);
+    delete from booking_coupon_holds h using booking_orders b where h.code=coupon and b.id=h.order_id and
+      ((b.checkout_started_at is null and b.checkout_expires_at<=now()) or
+       (b.checkout_disabled_at is not null and b.payment_status in ('pending','failed','refunded')));
+    if exists(select 1 from booking_coupon_holds where code=coupon) then raise exception 'COUPON_UNAVAILABLE'; end if;
+    total:=total-discount; lines:=lines||jsonb_build_array(jsonb_build_object('label','Kuponkedvezmény','amountCents',-discount));
+  end if;
   if total<>(p_request->>'expectedTotalCents')::integer then raise exception 'PRICE_CHANGED'; end if;
-  lines:=jsonb_build_array(jsonb_build_object('label','Felnőtt','amountCents',a*p.adult_price_cents),jsonb_build_object('label',coalesce(p.child_label,'Gyermek'),'amountCents',c*coalesce(p.child_price_cents,0)),jsonb_build_object('label',coalesce(p.infant_label,'Csecsemő'),'amountCents',i*coalesce(p.infant_price_cents,0)),jsonb_build_object('label','Szállodai transzfer','amountCents',transfer));
-  insert into booking_orders(idempotency_key,request_hash,status_token_hash,program_id,program_name,starts_at,whop_product_id,adults,children,infants,transfer_zone,customer,total_cents,line_items,terms_version,cancellation_terms,client_hash,checkout_expires_at)
-  values((p_request->>'idempotencyKey')::uuid,p_request_hash,p_token_hash,p.id,p.name,starts,p.whop_product_id,a,c,i,p_request->>'transferZone',p_request->'customer',total,lines,p.terms_version,p.cancellation_terms,p_client_hash,least(now()+interval '20 minutes',starts-make_interval(mins=>greatest(p.booking_lead_minutes,case when p.slug='mahmya-island' or p.slug like '%-repulovel' then 4320 else 840 end)))) returning * into o;
+  insert into booking_orders(idempotency_key,request_hash,status_token_hash,program_id,program_name,starts_at,whop_product_id,adults,children,infants,transfer_zone,customer,total_cents,line_items,terms_version,cancellation_terms,client_hash,checkout_expires_at,basket_items)
+  values((p_request->>'idempotencyKey')::uuid,p_request_hash,p_token_hash,p.id,left(names,200),earliest,p.whop_product_id,(p_request->>'adults')::integer,(p_request->>'children')::integer,(p_request->>'infants')::integer,p_request->>'transferZone',p_request->'customer',total,lines,p.terms_version,p.cancellation_terms,p_client_hash,least(now()+interval '20 minutes',cutoff),details) returning * into o;
+  if coupon is not null then insert into booking_coupon_holds(code,order_id,discount_cents) values(coupon,o.id,discount); end if;
   return to_jsonb(o);
 end $$;
 create table public.booking_changes (
@@ -116,7 +195,7 @@ declare o booking_orders; starts timestamptz;
 begin
  select * into o from booking_orders where id=p_order_id for update;
  if not found or o.status_token_hash<>p_token_hash and coalesce(o.receipt_token_hash,'')<>p_token_hash then raise exception 'NOT_FOUND'; end if;
- if o.booking_status<>'confirmed' or o.payment_status<>'paid' or o.starts_at<now()+interval '24 hours' then raise exception 'CHANGE_NOT_ALLOWED'; end if;
+ if jsonb_array_length(o.basket_items)>1 or o.booking_status<>'confirmed' or o.payment_status<>'paid' or o.starts_at<now()+interval '24 hours' then raise exception 'CHANGE_NOT_ALLOWED'; end if;
  starts:=booking_validate_schedule(o.program_id,p_date,p_time);
  insert into booking_changes(order_id,old_starts_at,new_starts_at) values(o.id,o.starts_at,starts);
  update booking_orders set starts_at=starts,updated_at=now() where id=o.id returning * into o;
@@ -154,7 +233,7 @@ end $$;
 -- out-of-order events cannot downgrade paid/refunded states or duplicate bookings.
 create function public.booking_apply_payment(p_order_id uuid,p_payment_id text,p_state text,p_refunded integer,p_provider_updated_at timestamptz,p_review boolean,p_event_id text default null)
 returns jsonb language plpgsql security invoker set search_path=public,pg_temp as $$
-declare o booking_orders; old booking_payment_observations; bstate text;
+declare o booking_orders; old booking_payment_observations; bstate text; coupon text; redeemed_count integer;
 begin
   select * into o from booking_orders where id=p_order_id for update;
   if not found then raise exception 'NOT_FOUND'; end if;
@@ -172,10 +251,27 @@ begin
   elsif o.payment_id is null or o.payment_id=p_payment_id then
     -- A failed attempt must not prevent a later successful payment on the same checkout.
     if p_state in ('paid','partially_refunded','refunded') then
-      bstate:=case when p_review or o.starts_at<=now() or p_state<>'paid' or exists(select 1 from booking_exceptions where order_id=o.id and resolved_at is null and reason in ('DUPLICATE_PAYMENT_REFUND_REVIEW','PAYMENT_VERIFICATION_MISMATCH','REFUND_REVIEW','PAYMENT_DISPUTE_REVIEW')) then 'needs_review' else 'confirmed' end;
+      bstate:=case when p_review or o.starts_at<=now() or p_state<>'paid' or exists(select 1 from booking_exceptions where order_id=o.id and resolved_at is null and reason in ('DUPLICATE_PAYMENT_REFUND_REVIEW','PAYMENT_VERIFICATION_MISMATCH','REFUND_REVIEW','PAYMENT_DISPUTE_REVIEW','COUPON_REDEMPTION_REVIEW')) then 'needs_review' else 'confirmed' end;
       if o.payment_status='refunded' or o.refunded_cents>p_refunded then
         update booking_payment_events set processed_at=now(),order_id=o.id where id=p_event_id;
         return to_jsonb(o);
+      end if;
+      if bstate='confirmed' and o.payment_status<>'paid' and exists(select 1 from jsonb_array_elements(o.line_items) l where l->>'label'='Kuponkedvezmény') then
+        select h.code into coupon from booking_coupon_holds h where h.order_id=o.id;
+        if coupon is null then bstate:='needs_review';
+        else
+          update guest_vouchers set status='redeemed',redeemed_at=now(),redeemed_note=o.booking_code
+            where upper(trim(code))=coupon and status not in ('redeemed','expired','invalidated');
+          get diagnostics redeemed_count = row_count;
+          if redeemed_count=0 then
+            update newsletter_subscribers set discount_redeemed_at=now(),discount_redeemed_note=o.booking_code,updated_at=now()
+              where upper(trim(discount_code))=coupon and discount_redeemed_at is null;
+            get diagnostics redeemed_count = row_count;
+          end if;
+          if redeemed_count<>1 then bstate:='needs_review'; end if;
+        end if;
+        if bstate='needs_review' then insert into booking_exceptions(order_id,reason,payment_id)
+          values(o.id,'COUPON_REDEMPTION_REVIEW',p_payment_id) on conflict do nothing; end if;
       end if;
       update booking_orders set payment_id=p_payment_id,payment_status=p_state,booking_status=bstate,refunded_cents=p_refunded,provider_updated_at=p_provider_updated_at,updated_at=now() where id=o.id;
       if o.accounting_synced_at is not null then update excursion_bookings set revenue_eur=(o.total_cents-p_refunded)::numeric/100 where source_key='online:'||o.id::text; end if;
@@ -200,6 +296,7 @@ begin
  select * into o from booking_orders where id=p_order_id for update;
  if not found then raise exception 'NOT_FOUND'; end if;
  if p_cost<0 or p_cost>10000000 then raise exception 'INVALID_COST'; end if;
+ if jsonb_array_length(o.basket_items)>1 then raise exception 'BASKET_ACCOUNTING_REVIEW'; end if;
  if o.payment_status<>'paid' or o.booking_status<>'confirmed' or o.payment_id is null then raise exception 'PAYMENT_NOT_CONFIRMED'; end if;
  insert into excursion_bookings(source_key,booking_code,excursion_date,program_name,hotel_name,room_number,guest_names,phone,adults,children,infants,payment_method,revenue_eur,supplier_cost_eur,status)
  values('online:'||o.id::text,o.booking_code,(o.starts_at at time zone 'Africa/Cairo')::date,o.program_name,o.customer->>'hotel',o.customer->>'room',o.customer->>'name',o.customer->>'phone',o.adults,o.children,o.infants,'card',o.total_cents::numeric/100,p_cost::numeric/100,'planned')
@@ -227,7 +324,7 @@ begin
  update booking_orders set receipt_token_hash=p_token_hash where id=o.id;
  insert into booking_email_outbox(order_id,token_hash,snapshot) values(o.id,p_token_hash,jsonb_build_object(
  'order_id',o.id,'booking_code',o.booking_code,'origin',p_origin,'email',o.customer->>'email','name',o.customer->>'name','hotel',o.customer->>'hotel',
- 'program_name',o.program_name,'starts_at',o.starts_at,'adults',o.adults,'children',o.children,'infants',o.infants,'total_cents',o.total_cents,'terms_version',o.terms_version,'cancellation_terms',o.cancellation_terms));
+ 'program_name',o.program_name,'basket_items',o.basket_items,'starts_at',o.starts_at,'adults',o.adults,'children',o.children,'infants',o.infants,'total_cents',o.total_cents,'terms_version',o.terms_version,'cancellation_terms',o.cancellation_terms));
 end $$;
 create function public.booking_claim_email(p_order_id uuid) returns jsonb
 language plpgsql security invoker set search_path=public,pg_temp as $$

@@ -44,7 +44,20 @@ export function parseSelection(input) {
   if (typeof hotel !== "string" || !hotel.trim() || hotel.length > 200 || /[\x00-\x1f]/.test(hotel))
     fail(400, "INVALID_HOTEL", "Írd be a szálloda nevét.");
   result.transferZone = hotelZone(hotel);
+  const coupon = input.couponCode;
+  if (coupon != null && (typeof coupon !== 'string' || coupon.length > 48 || (coupon.trim() && !/^[A-Z0-9-]{4,48}$/i.test(coupon.trim()))))
+    fail(400,"COUPON_UNAVAILABLE","A kupon nem alkalmazható.");
+  if (coupon?.trim()) result.couponCode=coupon.trim().toUpperCase();
   return result;
+}
+export function parseAdditionalSelections(input) {
+  const list=input.additionalSelections??[];
+  if (!Array.isArray(list)||list.length>7) fail(400,"INVALID_SELECTION","Legfeljebb nyolc program választható.");
+  return list.map(i=>{
+    if (!i || typeof i.termsVersion!=="string" || i.termsVersion.length>100) fail(400,"TERMS_REQUIRED","Ellenőrizd a program feltételeit.");
+    const {programId,excursionDate,departureTime,adults,children,infants}=parseSelection({...i,hotelName:input.hotelName??input.customer?.hotel,couponCode:null});
+    return {programId,excursionDate,departureTime,adults,children,infants,termsVersion:i.termsVersion};
+  });
 }
 export function parseCheckout(input) {
   const selection = parseSelection(input);
@@ -83,6 +96,10 @@ export function parseCheckout(input) {
       );
     customer[key] = value.trim();
   }
+  customer.roomPending = input.customer?.roomPending === true;
+  if (!customer.room && !customer.roomPending)
+    fail(400,"INVALID_ROOM","Add meg a szobaszámot, vagy jelezd, hogy később küldöd WhatsAppon.");
+  if (customer.roomPending) customer.room = "";
   customer.email = customer.email.toLowerCase();
   customer.phone = normalizeWhatsApp(customer.phone);
   if (input.hotelName != null && input.hotelName.trim() !== customer.hotel) fail(400, "INVALID_HOTEL", "A szálloda neve megváltozott.");
@@ -93,6 +110,7 @@ export function parseCheckout(input) {
     fail(400, "INVALID_CONTACT", "Érvénytelen e-mail-cím vagy telefonszám.");
   return {
     ...selection,
+    additionalSelections:parseAdditionalSelections(input),
     customer,
     expectedTotalCents: input.expectedTotalCents,
     termsAccepted: true,
@@ -101,7 +119,7 @@ export function parseCheckout(input) {
     statusToken: input.statusToken,
   };
 }
-export function calculateQuote(program, selection) {
+export function calculateQuote(program, selection, discount = 0) {
   const lines = [];
   for (const [count, rate, label] of [
     ["adults", "adult_price_cents", "Felnőtt"],
@@ -133,6 +151,7 @@ export function calculateQuote(program, selection) {
           ? 1500
           : 2500;
   if (selection.transferZone !== "needs_review") lines.push({ label: "Szállodai transzfer", amountCents: transfer });
+  if (discount>0) lines.push({label:"Kuponkedvezmény",amountCents:-discount});
   const totalCents = lines.reduce((total, line) => total + line.amountCents, 0);
   if (
     !Number.isSafeInteger(totalCents) ||

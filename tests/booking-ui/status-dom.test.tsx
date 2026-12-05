@@ -78,7 +78,7 @@ describe('mounted status page with mock API',()=>{
     props.onChange({target:field});
   })
   await act(async()=>{await tick(260)})
-  await act(async()=>{(document.querySelector('input[type=checkbox]') as HTMLInputElement).click()})
+  await act(async()=>{(document.querySelector('input[type=checkbox][required]') as HTMLInputElement).click()})
   await act(async()=>{
    const form=document.querySelector('form')!
    form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}))

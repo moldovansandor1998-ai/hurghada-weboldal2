@@ -87,6 +87,7 @@ export async function db(
     const known = [
       "CHECKOUT_EXPIRED",
       "PRICE_CHANGED",
+      "COUPON_UNAVAILABLE",
       "IDEMPOTENCY_CONFLICT",
       "RATE_LIMIT",
       "PROGRAM_UNAVAILABLE",
@@ -105,7 +106,7 @@ export async function db(
         code,
         code === "TERMS_CHANGED"
           ? "A feltételek változtak. Frissítsd az oldalt."
-          : "A kért művelet nem lehetséges. Ellenőrizd az adatokat."
+          : code === "COUPON_UNAVAILABLE" ? "A kupon nem érvényes vagy másik foglalásnál van használatban." : "A kért művelet nem lehetséges. Ellenőrizd az adatokat."
       );
     throw new Error(`Database error ${r.status} ${data?.code || ""}`);
   }
@@ -174,6 +175,7 @@ export function publicOrder(order) {
     }).format(new Date(order.starts_at)),
     termsVersion: order.terms_version,
     canReschedule:
+      (order.basket_items?.length ?? 0) <= 1 &&
       order.booking_status === "confirmed" &&
       order.payment_status === "paid" &&
       Date.parse(order.starts_at) - Date.now() >= 86400000,

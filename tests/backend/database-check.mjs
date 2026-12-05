@@ -8,6 +8,9 @@ const { PGlite } = await import(
 );
 const db = new PGlite();
 await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+create table guest_vouchers (id uuid primary key default gen_random_uuid(), code text unique, status text, expires_at timestamptz, value_eur numeric, redeemed_at timestamptz, redeemed_note text);
+create table newsletter_subscribers (discount_code text unique, discount_expires_at timestamptz, discount_percent integer, discount_redeemed_at timestamptz, discount_redeemed_note text, updated_at timestamptz);
+grant select,update on guest_vouchers,newsletter_subscribers to service_role;
 create table excursion_bookings(id uuid primary key default gen_random_uuid(),source_key text unique,booking_code text,excursion_date date not null,program_name text,hotel_name text,room_number text,guest_names text,phone text,adults int,children int,infants int,payment_method text,revenue_eur numeric,supplier_cost_eur numeric,status text);`);
 await db.exec(
   await readFile(
@@ -58,6 +61,11 @@ const reserve = async (req = input, h = "h") =>
       "clienthash",
     ])
   ).rows[0].o;
+await query("insert into guest_vouchers(code,status,expires_at,value_eur) values('DEMO10','issued',now()+interval '1 year',10),('OLD10','issued',now()-interval '1 day',10)");
+await query("insert into newsletter_subscribers(discount_code,discount_expires_at,discount_percent) values('NEWS05',now()+interval '1 year',5)");
+assert.equal((await query("select booking_coupon_discount('DEMO10',23000) d")).rows[0].d,1000);
+assert.equal((await query("select booking_coupon_discount('NEWS05',23000) d")).rows[0].d,1150);
+await assert.rejects(query("select booking_coupon_discount('OLD10',23000)"),/COUPON_UNAVAILABLE/);
 const parallel = await Promise.all(Array.from({ length: 8 }, () => reserve()));
 assert.equal(
   new Set(parallel.map(o => o.id)).size,
@@ -223,4 +231,26 @@ await db.exec("reset role");
 console.log(
   "PASS: migration, schedule rejection, quote race, idempotency, payment ordering, duplicate payment, accounting, reschedule, email lease, RLS grants"
 );
+const couponInput={...input,couponCode:"DEMO10",expectedTotalCents:22000,idempotencyKey:"44444444-4444-4444-8444-444444444444"};
+const withCoupon=await reserve(couponInput,"coupon");
+assert.equal(withCoupon.total_cents,22000);
+assert.equal((await query("select status from guest_vouchers where code='DEMO10'")).rows[0].status,"issued");
+await assert.rejects(reserve({...couponInput,idempotencyKey:"55555555-5555-4555-8555-555555555555"},"other"),/COUPON_UNAVAILABLE/);
+await assert.rejects(query("update guest_vouchers set status='redeemed' where code='DEMO10'"),/coupon held/);
+await query("set role service_role");
+await query("select booking_apply_payment($1,'pay_coupon_fail','failed',0,now(),false,null)",[withCoupon.id]);
+assert.equal((await query("select status from guest_vouchers where code='DEMO10'")).rows[0].status,"issued");
+await query("select booking_apply_payment($1,'pay_coupon_ok','paid',0,now(),false,null)",[withCoupon.id]);
+assert.equal((await query("select status from guest_vouchers where code='DEMO10'")).rows[0].status,"redeemed");
+await query("reset role");
+console.log("PASS: coupon value, hold, cash race, failed payment and successful redemption");
+const multiProgram=(await query(`insert into booking_programs(slug,name,enabled,adult_price_cents,whop_product_id,terms_version,cancellation_terms,operating_weekdays,departure_times) values('other-test','Other trip',true,3000,'prod_second','v2','Second terms',array[1,3,5],array['14:00']) returning id`)).rows[0].id;
+const extras=[{programId:multiProgram,excursionDate:date,departureTime:"14:00", adults:2,children:0,infants:0,termsVersion:"v2"}];
+const multi=await reserve({...input,additionalSelections:extras,expectedTotalCents:29000,idempotencyKey:"66666666-6666-4666-8666-666666666666"},"multi");
+assert.equal(multi.basket_items.length,2);
+assert.equal(multi.total_cents,29000);
+assert.equal(multi.whop_product_id,"prod_test");
+assert.equal((await query("select count(*)::int n from booking_orders where id=$1",[multi.id])).rows[0].n,1);
+await assert.rejects(reserve({...input,additionalSelections:[{...extras[0],departureTime:"07:00"}],expectedTotalCents:29000,idempotencyKey:"77777777-7777-4777-8777-777777777777"},"multi-closed"),/DATE_UNAVAILABLE/);
+console.log("PASS: one checkout for multiple trips with separate schedules and terms");
 await db.close();

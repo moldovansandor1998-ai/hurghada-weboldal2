@@ -130,7 +130,7 @@ export default async function handler(req, res) {
       const [programs, orders, exceptions] = await Promise.all([
         db("booking_programs?order=name.asc"),
         db(
-          "booking_orders?select=id,booking_code,program_id,program_name,starts_at,adults,children,infants,transfer_zone,customer,total_cents,booking_status,payment_status,created_at,provider_paid_at,checkout_expires_at,supplier_cost_cents,accounting_synced_at&order=created_at.desc&limit=200"
+          "booking_orders?select=id,booking_code,program_id,program_name,starts_at,adults,children,infants,transfer_zone,customer,basket_items,total_cents,booking_status,payment_status,created_at,provider_paid_at,checkout_expires_at,supplier_cost_cents,accounting_synced_at&order=created_at.desc&limit=200"
         ),
         db("booking_exceptions?order=created_at.desc&limit=200"),
       ]);
