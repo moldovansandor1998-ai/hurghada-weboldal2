@@ -28,11 +28,13 @@ export function receiptPayload(snapshot, token) {
   const link = `${snapshot.origin}/foglalas/allapot#booking=${snapshot.order_id}&token=${token}`;
   const itinerary = Array.isArray(snapshot.basket_items) && snapshot.basket_items.length>1 ?
     "\n\nProgramok:\n"+snapshot.basket_items.map(i=>`${i.programName}: ${new Intl.DateTimeFormat("hu-HU",{dateStyle:"long",timeStyle:"short",timeZone:"Africa/Cairo"}).format(new Date(i.startsAt))} · ${i.adults+i.children+i.infants} fő`).join("\n") : "";
+  const contact = "https://wa.me/36206185741?text=" + encodeURIComponent(`Szia! A(z) ${snapshot.booking_code} számú foglalásommal kapcsolatban írok.`);
+  const multi = Array.isArray(snapshot.basket_items) && snapshot.basket_items.length > 1;
   return {
     from: "Hurghada Programok <uzenet@hurghadaprogramok.hu>",
     to: [snapshot.email],
     subject: `Sikeres foglalás – ${snapshot.booking_code}`,
-    text: `Kedves ${snapshot.name}!\n\nA kártyás fizetésed sikeres, a foglalásod visszaigazolva.\n\nFoglalási azonosító: ${snapshot.booking_code}\nProgram: ${snapshot.program_name}\nIdőpont: ${date} (egyiptomi helyi idő)\nRésztvevők: ${snapshot.adults} felnőtt, ${snapshot.children} gyermek, ${snapshot.infants} csecsemő\nProgram és transzfer összege: ${(snapshot.total_cents / 100).toFixed(2)} EUR\nSzálloda: ${snapshot.hotel}${itinerary}\n\nA pontos transzferidőt a program előtti este 20:00 és 22:00 között küldjük WhatsAppon, egyiptomi helyi idő szerint. Ha a transzfer külön egyeztetést igényel, WhatsAppon keresünk.\n\nFoglalás megtekintése és időpont-módosítás:\n${link}\n\nA link személyes hozzáférést biztosít a foglalásodhoz; ne oszd meg. Az időpont a program kezdete előtt legalább 24 órával módosítható.\n\nAz elfogadott feltételek (${snapshot.terms_version}):\n${snapshot.cancellation_terms}\n\nHurghada Programok`,
+    text: `Kedves ${snapshot.name}!\n\nA kártyás fizetésed sikeres, a foglalásod visszaigazolva.\n\nFoglalási szám: ${snapshot.booking_code}\nProgram: ${snapshot.program_name}\nIdőpont: ${date} (egyiptomi helyi idő)\nRésztvevők: ${snapshot.adults} felnőtt, ${snapshot.children} gyermek, ${snapshot.infants} csecsemő\nProgram és transzfer összege: ${(snapshot.total_cents / 100).toFixed(2)} EUR\nSzálloda: ${snapshot.hotel}${itinerary}\n\nA pontos transzferidőt a program előtti este 20:00 és 22:00 között küldjük WhatsAppon, egyiptomi helyi idő szerint. Ha a transzfer külön egyeztetést igényel, WhatsAppon keresünk.\n\nWhatsApp: +36 20 618 5741\n${contact}\n\nFoglalás megtekintése:\n${link}\n\nA link személyes hozzáférést biztosít a foglalásodhoz; ne oszd meg. ${multi ? "Ha bármelyik programot módosítanád, írj nekünk WhatsAppon." : "Az időpont a program kezdete előtt legalább 24 órával módosítható."}\n\nAz elfogadott feltételek (${snapshot.terms_version}):\n${snapshot.cancellation_terms}\n\nHurghada Programok`,
   };
 }
 export async function deliverConfirmation(orderId) {

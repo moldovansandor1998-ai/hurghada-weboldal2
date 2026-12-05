@@ -157,6 +157,9 @@ async function request<T>(body?: unknown): Promise<T> {
 }
 
 export default function BookingAdmin() {
+  const [view,setView]=useState<"bookings"|"settings">("bookings");
+  const [listFilter,setListFilter]=useState<"confirmed"|"all">("confirmed");
+  const [search,setSearch]=useState("");
   const [data, setData] = useState<AdminData | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -343,7 +346,8 @@ export default function BookingAdmin() {
             Frissítés
           </button>
         </div>
-        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        <div className="mt-5 flex flex-wrap gap-2"><button type="button" className={view==="bookings"?buttonClass:"rounded-xl border px-4 py-2 text-sm font-semibold"} aria-pressed={view==="bookings"} onClick={()=>setView("bookings")}>Foglalások</button><button type="button" className={view==="settings"?buttonClass:"rounded-xl border px-4 py-2 text-sm font-semibold"} aria-pressed={view==="settings"} onClick={()=>setView("settings")}>Beállítások és fizetési ellenőrzés</button></div>
+        {view==="settings"&&<div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
           <p className="flex items-center gap-2 font-semibold">
             <AlertTriangle className="h-4 w-4 shrink-0" /> Élesítés előtt
             ellenőrizendő
@@ -353,7 +357,7 @@ export default function BookingAdmin() {
             engedélyezd az értékesítést. Foglalás csak a program meghirdetett
             indulási napjaira lehetséges, létszámkorlát nélkül.
           </p>
-        </div>
+        </div>}
         {error && (
           <p
             role="alert"
@@ -378,7 +382,29 @@ export default function BookingAdmin() {
           </p>
         )}
       </div>
-      {data && (
+      {data && view==="bookings" && <section className="rounded-3xl bg-white p-5 shadow-sm sm:p-7" aria-label="Foglaláslista">
+        <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-xl font-bold">Foglaláslista</h3>
+          <select aria-label="Foglalás állapota" value={listFilter} onChange={e=>setListFilter(e.target.value==="all"?"all":"confirmed")} className="rounded-xl border px-3 py-2 text-sm"><option value="confirmed">Visszaigazolt foglalások</option><option value="all">Minden fizetési állapot</option></select></div>
+        <input aria-label="Foglalások keresése" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Keresés: foglalási szám, név, hotel…" className={inputClass+" mt-4"} />
+        <div className="mt-4 space-y-3">{(()=>{
+          const matches=data.orders.filter(o=>(listFilter==="all"||(o.booking_status==="confirmed"&&o.payment_status==="paid"))&&[o.booking_code,o.program_name,o.customer?.name,o.customer?.hotel].some(v=>v?.toLowerCase().includes(search.trim().toLowerCase()))).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at))
+          if(!matches.length)return <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Nincs a szűrésnek megfelelő foglalás.</p>
+          return matches.map(o=>{
+            const name=o.customer?.name||"—";const room=o.customer?.roomPending?"WhatsAppon pótolandó":o.customer?.room||"—";
+            const phone=o.customer?.phone??""
+            const items=o.basket_items?.length?o.basket_items:[{programName:o.program_name,startsAt:o.starts_at,adults:o.adults,children:o.children,infants:o.infants}]
+            return <article key={o.id} className="rounded-2xl border border-slate-200 p-4">
+              <div className="flex flex-wrap justify-between gap-2"><p><b>{o.booking_code}</b> · {name}</p><span className="rounded-lg bg-sky-50 px-2 py-1 text-sm font-semibold text-sky-900">{statusLabel(o.payment_status)} · {euro(o.total_cents)}</span></div>
+              <ul className="mt-3 space-y-1 text-sm text-slate-700">{items.map((t,i)=><li key={i}>{t.programName} · {cairoTime(t.startsAt)} · {t.adults+t.children+t.infants} fő</li>)}</ul>
+              <p className="mt-3 text-sm text-slate-700">{o.customer?.hotel||"—"} · Szoba: {room}</p>
+              {o.transfer_zone==="needs_review"&&<p className="mt-2 font-semibold text-amber-800">Transzfer egyeztetendő</p>}
+              {pickupAfterDispatch(o)&&<p className="mt-2 font-semibold text-amber-800">Késői foglalás · transzferidő küldendő</p>}
+              {/^\+[1-9]\d{7,14}$/.test(phone)&&<a className="mt-3 inline-block rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800" href={`https://wa.me/${phone.slice(1)}?text=${encodeURIComponent("Szia! A(z) "+o.booking_code+" számú foglalással kapcsolatban írok.")}`} target="_blank" rel="noopener noreferrer">WhatsApp megnyitása</a>}
+            </article>
+          })
+        })()}</div>
+      </section>}
+      {data && view==="settings" && (
         <>
           <div className="grid gap-6">
             <form

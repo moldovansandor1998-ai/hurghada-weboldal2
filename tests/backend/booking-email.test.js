@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   oneOrder: vi.fn(),
 }));
 vi.mock("../../server/booking-runtime.js", () => mocks);
-import { deliverConfirmation } from "../../server/booking-email.js";
+import { deliverConfirmation, receiptPayload } from "../../server/booking-email.js";
 const id = "11111111-1111-4111-8111-111111111111";
 const secret = "a".repeat(64);
 const token = createHmac("sha256", secret)
@@ -138,4 +138,14 @@ describe("durable receipt delivery", () => {
     await deliverConfirmation(id);
     expect(send).not.toHaveBeenCalled();
   });
+});
+
+it("includes the booking number in the guest WhatsApp link, never the access token",()=>{
+  const mail=receiptPayload(snapshot,token);
+  expect(mail.subject).toContain("HP-TEST");
+  expect(mail.text).toContain("Foglalási szám: HP-TEST");
+  const wa=mail.text.split("\n").find(l=>l.startsWith("https://wa.me/"));
+  expect(new URL(wa).pathname).toBe("/36206185741");
+  expect(new URL(wa).searchParams.get("text")).toContain("HP-TEST");
+  expect(wa).not.toContain(token);
 });
