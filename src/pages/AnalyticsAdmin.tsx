@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BarChart3, Clock, Eye, Globe2, Link2, MessageCircle, MonitorSmartphone, RefreshCw, Users } from 'lucide-react'
+import { ArrowLeft, BarChart3, Eye, Globe2, Link2, MonitorSmartphone, RefreshCw } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { supabase } from '@/lib/supabase'
 import { programs } from '@/data/programs'
@@ -9,14 +9,12 @@ import { blogPosts } from '@/data/blog'
 type Row = { label: string; count: number }
 type Key = 'pages' | 'countries' | 'sources' | 'devices'
 type Result = {
-  views: number; visits: number; measuredVisits: number; avgSeconds: number | null
-  whatsappVisits: number; firstRecorded: string | null
-  trend: { day: string; views: number; visits: number }[]
+  views: number; firstRecorded: string | null
+  trend: { day: string; views: number }[]
   breakdowns: Partial<Record<Key, Row[]>>
 }
 const hu = new Intl.NumberFormat('hu-HU')
 const regions = new Intl.DisplayNames(['hu'], { type: 'region' })
-const totalTime = (seconds: number) => seconds < 60 ? `${seconds} mp` : `${Math.floor(seconds / 60)} p ${seconds % 60} mp`
 const date = (day: string) => new Intl.DateTimeFormat('hu-HU', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
 const routes: Record<string, string> = {
   '/': 'Főoldal', '/programok': 'Programok', '/kapcsolat': 'Kapcsolat', '/blog': 'Blog',
@@ -90,7 +88,7 @@ export default function AnalyticsAdmin() {
         <div className="mt-3 flex flex-wrap items-end justify-between gap-5">
           <div><p className="text-xs font-bold uppercase tracking-widest text-sky-300">HurghadaProgramok</p>
           <h1 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">Látogatottság</h1>
-          <p className="mt-2 text-sm text-slate-300">Weboldalforgalom és érdeklődés egy helyen.</p></div>
+          <p className="mt-2 text-sm text-slate-300">Automatikus forgalommérés. Süti és látogatói azonosító nélkül.</p></div>
           <div className="flex flex-wrap gap-2">
             <div className="flex rounded-xl bg-slate-800 p-1" role="group" aria-label="Időszak">
               {[7, 30, 90].map(value => <button type="button" key={value} onClick={() => setDays(value)} aria-pressed={days === value} className={`min-h-9 rounded-lg px-3 text-sm font-semibold ${days === value ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'}`}>{value} nap</button>)}
@@ -102,17 +100,14 @@ export default function AnalyticsAdmin() {
       {loading && <p className="rounded-3xl border bg-white p-6 text-sm text-slate-600" role="status">Statisztikák betöltése…</p>}
       {error && <div className="rounded-3xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950" role="alert">{error} {authError && <Link className="font-bold underline" to="/admin">Bejelentkezés az adminba</Link>}</div>}
       {data && <>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[
-            { title: 'Mért látogatások', value: hu.format(data.visits), icon: Users },
-            { title: 'Oldalmegtekintések', value: hu.format(data.views), icon: Eye },
-            { title: 'Átlagos aktív idő', value: data.avgSeconds === null ? '–' : totalTime(data.avgSeconds), icon: Clock },
-            { title: 'WhatsApp-érdeklődés', value: hu.format(data.whatsappVisits), icon: MessageCircle },
-          ].map(({ title, value, icon: Icon }) => <div key={title} className="rounded-2xl border bg-white p-3.5 sm:rounded-3xl sm:p-5"><Icon size={19} className="text-sky-700" /><p className="mt-2 text-xs font-semibold text-slate-600 sm:text-sm">{title}</p><p className="mt-1 text-2xl font-black tabular-nums sm:text-3xl">{value}</p></div>)}
+        <div className="rounded-3xl border bg-white p-5 sm:p-6">
+          <p className="flex items-center gap-2 text-sm font-bold text-slate-700"><Eye size={18} className="text-sky-700" /> Oldalbetöltések</p>
+          <p className="mt-1.5 text-4xl font-black tabular-nums">{hu.format(data.views)}</p>
+          <p className="mt-2 text-xs text-slate-600">A nyilvános oldalak teljes betöltései, az ismételt megnyitásokkal együtt.</p>
         </div>
         <section className="rounded-3xl border bg-white p-4 sm:p-6">
           <h2 className="mb-3 flex items-center gap-2 text-lg font-black"><BarChart3 size={19} className="text-sky-700" /> Napi forgalom</h2>
-          {data.views ? <div className="h-52 min-w-0 sm:h-64" aria-label="A napi mért látogatások és oldalmegtekintések grafikonja">
+          {data.views ? <div className="h-52 min-w-0 sm:h-64" aria-label="A napi oldalbetöltések grafikonja">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data.trend} margin={{ left: 0, right: 14, top: 8 }}>
                 <CartesianGrid vertical={false} stroke="#e2e8f0" />
@@ -120,20 +115,19 @@ export default function AnalyticsAdmin() {
                 <YAxis allowDecimals={false} width={36} tick={{ fontSize: 11 }} tickLine={false} />
                 <Tooltip labelFormatter={date} />
                 <Area type="linear" dataKey="views" name="Oldalmegtekintések" stroke="#0ea5e9" fill="#e0f2fe" strokeWidth={2} />
-                <Area type="linear" dataKey="visits" name="Mért látogatások" stroke="#0f766e" fill="transparent" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           </div> : <p className="py-8 text-center text-sm text-slate-500">Erre az időszakra még nincs adat. A mérés nem visszamenőleges.</p>}
         </section>
         <div className="grid gap-4 md:grid-cols-2">
-          <Breakdown title="Melyik országból?" icon={Globe2} type="countries" rows={data.breakdowns.countries} total={data.visits} />
-          <Breakdown title="Honnan érkeztek?" icon={Link2} type="sources" rows={data.breakdowns.sources} total={data.visits} />
+          <Breakdown title="Melyik országból?" icon={Globe2} type="countries" rows={data.breakdowns.countries} total={data.views} />
+          <Breakdown title="Honnan érkeztek?" icon={Link2} type="sources" rows={data.breakdowns.sources} total={data.views} />
           <Breakdown title="Legnézettebb oldalak" icon={Eye} type="pages" rows={data.breakdowns.pages} total={data.views} />
-          <Breakdown title="Milyen eszközről?" icon={MonitorSmartphone} type="devices" rows={data.breakdowns.devices} total={data.visits} />
+          <Breakdown title="Milyen eszközről?" icon={MonitorSmartphone} type="devices" rows={data.breakdowns.devices} total={data.views} />
         </div>
         <p className="px-2 text-xs leading-relaxed text-slate-600">
-          Csak a mérést engedélyező látogatások szerepelnek, magyar idő szerint. Egy látogatás több oldalmegtekintést tartalmazhat, és egy ember többször is visszatérhet. Az átlagos aktív idő {hu.format(data.measuredVisits)} mérhető látogatáson alapul; a háttérben hagyott lap nem számít. A WhatsApp-szám a kattintással járó látogatásokat mutatja, nem az elküldött üzeneteket.
-          {data.firstRecorded && ` Az első elérhető adat: ${new Intl.DateTimeFormat('hu-HU', { timeZone: 'Europe/Budapest', dateStyle: 'medium' }).format(new Date(data.firstRecorded))}.`}
+          A szerver a teljes oldalbetöltéseket számolja, magyar idő szerint. A betöltésszám nem egyedi látogatószám. A weboldalon belüli, újratöltés nélküli lépések és az oldalon töltött idő nem mérhetők ebből. Az ország becslés, az azonosítatlan források külön szerepelnek.
+          {data.firstRecorded && ` Az első elérhető adat: ${date(data.firstRecorded)}`}
         </p>
       </>}
     </div>

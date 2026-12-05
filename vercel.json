@@ -1,5 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "proxy": {
+    "entrypoint": "proxy.ts",
+    "matcher": ["/", "/programok", "/kapcsolat", "/ajanlatok", "/fontos-informaciok", "/vendegeink-fotoi", "/aszf", "/program/:slug", "/blog/:slug*"]
+  },
   "headers": [
     {
       "source": "/((?!assets/|images/|api/).*)",

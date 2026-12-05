@@ -1,4 +1,3 @@
-import SiteAnalytics from '@/components/SiteAnalytics';
 import { lazy, Suspense } from 'react';
 import BookingPage from '@/pages/BookingPage';
 import BookingStatusPage from '@/pages/BookingStatusPage';
@@ -68,7 +67,6 @@ export function AppRoutes() {
         <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
-      <SiteAnalytics />
     </div>
   );
 }

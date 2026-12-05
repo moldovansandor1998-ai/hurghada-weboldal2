@@ -1,4 +1,3 @@
-import { recordSiteAnalytics } from "../server/site-analytics.js";
 import {
   parseSelection,
   parseCheckout,
@@ -26,7 +25,6 @@ export const config = { api: { bodyParser: { sizeLimit: "16kb" } } };
 export default async function handler(req, res) {
   try {
     const action = req.query?.action;
-    if (action === "site-analytics") return recordSiteAnalytics(req, res);
     if (req.method === "GET" && action === "catalog") {
       let c;
       try {

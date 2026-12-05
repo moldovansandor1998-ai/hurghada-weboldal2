@@ -149,7 +149,7 @@ export default async function handler(req, res) {
   try {
     if (req.query?.action === "site-analytics-prune") {
       if (req.method !== "GET" || !cronAuthorized(req)) fail(404, "NOT_FOUND", "Az oldal nem található.");
-      await rpc("site_analytics_prune", {});
+      await rpc("site_traffic_prune", {});
       return respond(res, 200, { ok: true });
     }
     const maintenance = req.query?.action === "maintenance";
