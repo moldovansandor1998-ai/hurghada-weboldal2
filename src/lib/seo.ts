@@ -57,9 +57,11 @@ export function getSeo(pathname: string, language: Language = 'hu') {
   const en = language === 'en';
   const localized = program && localizeProgram(program, language);
   const exists = Boolean(page || program || post);
+  const booking = path === '/foglalas' || path === '/foglalas/allapot' || programs.some(item => path === `/foglalas/${item.id}`);
   const name = localized ? (localized.bookingOnRequest ? localized.name : `${localized.name} ${en ? 'from Hurghada' : 'Hurghadából'}`)
     : post ? post.title : page ? (en ? page.enTitle : page.title)
-      : path === '/admin' ? 'Admin' : en ? 'Page not found' : 'Az oldal nem található';
+      : booking ? (en ? 'Book an excursion' : 'Programfoglalás')
+        : path === '/admin' || path === '/admin/foglalasok' ? 'Admin' : en ? 'Page not found' : 'Az oldal nem található';
   const description = localized ? `${localized.tagline} ${localized.bookingOnRequest ? (en ? 'Enquire about availability on WhatsApp.' : 'Érdeklődés és időpont-egyeztetés WhatsAppon.') : (en ? 'Programme details and hotel transfer. Booking on WhatsApp.' : 'Programrészletek és hoteltranszfer. Egyeztetés WhatsAppon.')}`
     : post ? post.excerpt : page ? (en ? page.enDescription : page.description) : '';
   const title = `${name} | ${SITE_NAME}`;
