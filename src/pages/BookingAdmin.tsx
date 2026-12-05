@@ -41,7 +41,7 @@ type Order = {
     email?: string;
     phone?: string;
     hotel?: string;
-    room?: string; roomPending?: boolean; bookingOffers?:{eligiblePeople?:number;discountCents?:number;airportTransfer?:boolean};
+    room?: string; roomPending?: boolean; bookingOffers?:{offerCode?:string;eligiblePeople?:number;discountCents?:number;airportTransfer?:boolean};
   };
   total_cents: number;
   booking_status: string;
@@ -397,7 +397,7 @@ export default function BookingAdmin() {
               <div className="flex flex-wrap justify-between gap-2"><p><b>{o.booking_code}</b> · {name}</p><span className="rounded-lg bg-sky-50 px-2 py-1 text-sm font-semibold text-sky-900">{statusLabel(o.payment_status)} · {euro(o.total_cents)}</span></div>
               <ul className="mt-3 space-y-1 text-sm text-slate-700">{items.map((t,i)=><li key={i}>{t.programName} · {cairoTime(t.startsAt, true)} · {t.adults+t.children+t.infants} fő</li>)}</ul>
               <p className="mt-3 text-sm text-slate-700">{o.customer?.hotel||"—"} · Szoba: {room}</p>
-              {o.customer?.bookingOffers?.airportTransfer&&<p className="mt-2 font-semibold text-sky-800">Ingyenes reptéri transzfer · járat egyeztetendő</p>}{!!o.customer?.bookingOffers?.discountCents&&<p className="mt-2 text-sm text-emerald-800">3+1 · {o.customer?.bookingOffers?.eligiblePeople} fő</p>}
+              {o.customer?.bookingOffers?.airportTransfer&&<p className="mt-2 font-semibold text-sky-800">Ingyenes reptéri transzfer · járat egyeztetendő</p>}{!!o.customer?.bookingOffers?.discountCents&&<p className="mt-2 text-sm text-emerald-800">{o.customer?.bookingOffers?.offerCode==='super-safari-v1'?'Ajándék Super Safari':'Korábbi 3+1 kedvezmény'} · {o.customer?.bookingOffers?.eligiblePeople} fő</p>}
               {o.transfer_zone==="needs_review"&&<p className="mt-2 font-semibold text-amber-800">Transzfer egyeztetendő</p>}
               {pickupAfterDispatch(o)&&<p className="mt-2 font-semibold text-amber-800">Késői foglalás · transzferidő küldendő</p>}
               {/^\+[1-9]\d{7,14}$/.test(phone)&&<a className="mt-3 inline-block rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800" href={`https://wa.me/${phone.slice(1)}?text=${encodeURIComponent("Szia! A(z) "+o.booking_code+" számú foglalással kapcsolatban írok.")}`} target="_blank" rel="noopener noreferrer">WhatsApp megnyitása</a>}

@@ -26,8 +26,8 @@ const staticPages: Record<string, { title: string; description: string; enTitle:
     enTitle: 'Hurghada travel guide and tips', enDescription: 'Read our Hungarian travel guides about Hurghada weather, excursions and useful local information before your holiday.',
   },
   '/ajanlatok': {
-    title: 'Hurghadai programajánlatok és kedvezmények', description: 'Hurghadai programajánlatok: 3+1 akció és reptéri transzfer kedvezmény feltételekkel. Nézd meg az ajánlatok részleteit, majd egyeztess WhatsAppon.',
-    enTitle: 'Hurghada excursion offers', enDescription: 'Explore current Hurghada excursion offers, the 3+1 promotion and airport transfer conditions. Check the details and contact us before booking.',
+    title: 'Hurghadai programajánlatok és kedvezmények', description: 'Hurghadai programajánlatok: ajándék Super Safari három fizetős program mellé és reptéri transzfer kedvezmény feltételekkel. Nézd meg az ajánlatok részleteit, majd egyeztess WhatsAppon.',
+    enTitle: 'Hurghada excursion offers', enDescription: 'Explore current Hurghada excursion offers, free Super Safari with three paid excursions and airport transfer conditions. Check the details and contact us before booking.',
   },
   '/fontos-informaciok': {
     title: 'Foglalás előtt: transzfer és idegenvezetés', description: 'Fontos tudnivalók hurghadai programfoglalás előtt: hoteltranszfer, felvételi hely, idegenvezetés, indulási idő és fizetési információk.',

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { bookingRequest } from '@/lib/bookingClient';
-import { Anchor, Sun, Landmark, Users, LayoutGrid } from 'lucide-react';
+import { Anchor, Sun, Landmark, Users, LayoutGrid, Gift } from 'lucide-react';
 import { programs, categories } from '@/data/programs';
 import ProgramCard from './ProgramCard';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '@/lib/i18n';
 
 const iconMap: Record<string, React.ElementType> = {
@@ -48,6 +49,11 @@ export default function ProgramsSection() {
             {en ? 'Choose a category and find the perfect Hurghada experience' : 'Válassz a kategóriák közül és találd meg a tökéletes programot'}
           </p>
         </div>
+
+        <Link to="/ajanlatok" className="group mx-auto mb-7 flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-950 hover:bg-emerald-100 sm:px-5">
+          <span className="flex min-w-0 items-center gap-3"><Gift size={23} className="shrink-0 text-emerald-700" aria-hidden /><span><strong className="block text-sm font-black tracking-wide sm:text-base">{en?'FREE SUPER SAFARI':'INGYEN SUPER SAFARI'}</strong><span className="text-xs sm:text-sm">{en?'With three different paid excursions':'Három különböző fizetős program mellé'}</span></span></span>
+          <span className="text-sm font-bold underline decoration-emerald-400 underline-offset-4">{en?'Offer details':'Akció részletei'}</span>
+        </Link>
 
         {/* Category Tabs */}
         <div className="flex flex-wrap justify-center gap-2 sm:gap-3 mb-10">

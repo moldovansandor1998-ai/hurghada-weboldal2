@@ -24,6 +24,9 @@ await db.exec(
 await db.exec(await readFile(new URL(
   "../../supabase/migrations/20261205114500_private_charter_packages.sql", import.meta.url
 ), "utf8"));
+await db.exec(await readFile(new URL(
+  "../../supabase/migrations/20261205121500_super_safari_offer.sql", import.meta.url
+), "utf8"));
 const query = (sql, p = []) => db.query(sql, p);
 const program = (
   await query(
@@ -279,4 +282,45 @@ assert.equal((await getOffer(promoTrips.slice(0,3))).discountCents,0);
 const pChildren=promoTrips.map(x=>({...x,children:1,childPriceCents:500}));
 assert.equal((await getOffer(pChildren)).discountCents,8000);
 console.log("PASS: 3+1 on three shared travellers, airport benefit and mixed age fare");
+const offerV2=async items=>(await query("select booking_basket_offer_v2($1::jsonb) as offer",[JSON.stringify(items)])).rows[0].offer;
+const fourTrips=promoTrips.map((x,i)=>({...x,slug:['orange-bay','luxor','aquarium','super-safari'][i]}));
+assert.deepEqual(await offerV2(fourTrips),{offerCode:"super-safari-v1",discountCents:7500,eligiblePeople:3,freeLine:4,airportTransfer:true});
+const small=({...fourTrips[2],adultPriceCents:1000});
+assert.equal((await offerV2([fourTrips[0],fourTrips[1],small,fourTrips[3]])).discountCents,7500);
+assert.equal((await offerV2([fourTrips[0],{...fourTrips[1],slug:"orange-bay"},fourTrips[2],fourTrips[3]])).discountCents,0);
+assert.equal((await offerV2(fourTrips.slice(0,3))).discountCents,0);
+const split=[...fourTrips.slice(0,3),{...fourTrips[3],adults:2},{...fourTrips[3],adults:2}];
+assert.equal((await offerV2(split)).eligiblePeople,3);
+const paidChildren=fourTrips.map((x,i)=>({...x,children:2,infants:3,childPriceCents:i===3?1234:500,infantPriceCents:0}));
+assert.equal((await offerV2(paidChildren)).eligiblePeople,5);
+assert.equal((await offerV2(paidChildren)).discountCents,9968);
+paidChildren[0].childPriceCents=0;
+assert.equal((await offerV2(paidChildren)).discountCents,7500);
+assert.equal((await offerV2([...fourTrips.slice(0,3),{...fourTrips[3],slug:"a-different-trip"}])).airportTransfer,true);
+
+const newProgram = async (slug, price, childPrice, time) => (await query(`
+  insert into booking_programs(slug,name,enabled,adult_price_cents,child_price_cents,whop_product_id,terms_version,cancellation_terms,operating_weekdays,departure_times)
+  values($1,$1,true,$2,$3,'prod_test','v1','Test terms',array[1,3,5],array[$4]) returning id
+`,[slug,price,childPrice,time])).rows[0].id;
+const thirdId=await newProgram("third-paid",2000,null,"10:00");
+const safariId=await newProgram("super-safari",3000,2000,"16:00");
+const picks=[
+ {...extras[0]},
+ {programId:thirdId,excursionDate:date,departureTime:"10:00",adults:2,children:0,infants:0,termsVersion:"v1"},
+ {programId:safariId,excursionDate:date,departureTime:"16:00",adults:3,children:1,infants:0,termsVersion:"v1"},
+];
+await query("insert into newsletter_subscribers(discount_code,discount_expires_at,discount_percent) values('SAFARI5',now()+interval '1 year',5)");
+const request={...input,additionalSelections:picks,couponCode:"SAFARI5",expectedTotalCents:36100,idempotencyKey:"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"};
+const reserveV2=async (req,h) => (await query("select booking_reserve_v2($1::jsonb,$2,$3,$4) as o",[JSON.stringify(req),h,"tokenhash","clienthash"])).rows[0].o;
+const safariOrder=await reserveV2(request,"safari-order");
+assert.equal(safariOrder.total_cents,36100);
+assert.deepEqual(safariOrder.customer.bookingOffers,{offerCode:"super-safari-v1",discountCents:6000,eligiblePeople:2,freeLine:4,airportTransfer:false});
+assert.equal(safariOrder.line_items.find(x=>x.label==="Ajándék Super Safari").amountCents,-6000);
+assert.equal(safariOrder.line_items.find(x=>x.label==="Kuponkedvezmény").amountCents,-1900);
+assert.equal((await reserveV2(input,"h")).id, order.id, "new reservation endpoint preserves old idempotent orders");
+await query("set role anon");
+await assert.rejects(query("select booking_basket_offer_v2('[]')"),/permission denied/);
+await assert.rejects(query("select booking_reserve_v2('{}','a','b','c')"),/permission denied/);
+await query("reset role");
+console.log("PASS: Super Safari preview parity scenarios, overlapping fare categories, distinct paid programs, repeated Safari dates, coupon and versioned rollout");
 await db.close();

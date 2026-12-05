@@ -99,14 +99,14 @@ export default async function handler(req, res) {
       }));
       const first=prices[0];
       const subtotal=prices.flatMap(x=>x.quote.lineItems).filter(x=>x.label!=="Szállodai transzfer").reduce((sum,x)=>sum+x.amountCents,0);
-      const offers=prices.length>=4 ? await rpc("booking_basket_offer",{p_items:prices.map(({p,i})=>({adults:i.adults,children:i.children,infants:i.infants,adultPriceCents:p.adult_price_cents,childPriceCents:p.child_price_cents??0,infantPriceCents:p.infant_price_cents??0}))}) : {discountCents:0,eligiblePeople:0,airportTransfer:false};
+      const offers=prices.length>=4 ? await rpc("booking_basket_offer_v2",{p_items:prices.map(({p,i})=>({slug:p.slug,adults:i.adults,children:i.children,infants:i.infants,adultPriceCents:p.adult_price_cents,childPriceCents:p.child_price_cents??0,infantPriceCents:p.infant_price_cents??0}))}) : {discountCents:0,eligiblePeople:0,airportTransfer:false};
       const discount=selection.couponCode ? await rpc("booking_coupon_discount",{p_code:selection.couponCode,p_subtotal:subtotal-offers.discountCents}) : 0;
       const lineItems=prices.length===1 ? first.quote.lineItems : prices.flatMap(({p,quote,startsAt})=>{
         const fee=quote.lineItems.find(x=>x.label==="Szállodai transzfer")?.amountCents??0;
         const date=new Intl.DateTimeFormat("hu-HU",{timeZone:"Africa/Cairo",month:"short",day:"numeric",...(new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Cairo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(startsAt))==="00:00"?{}:{hour:"2-digit",minute:"2-digit"})}).format(new Date(startsAt));
         return [{label:`${p.name} · ${date}`,amountCents:quote.totalCents-fee},...(fee?[{label:"Szállodai transzfer",amountCents:fee}]:[])];
       });
-      if(offers.discountCents)lineItems.push({label:"3+1 kedvezmény",amountCents:-offers.discountCents});
+      if(offers.discountCents)lineItems.push({label:"Ajándék Super Safari",amountCents:-offers.discountCents});
       if(discount)lineItems.push({label:"Kuponkedvezmény",amountCents:-discount});
       return respond(res,200,{
         ...first.quote, startsAt:first.startsAt, termsVersion:first.p.terms_version,cancellationTerms:first.p.cancellation_terms,
@@ -117,7 +117,7 @@ export default async function handler(req, res) {
       const c = bookingConfig({ payment: true, checkout: true });
       const input = parseCheckout(req.body);
       const { statusToken, ...request } = input;
-      const order = await rpc("booking_reserve", {
+      const order = await rpc("booking_reserve_v2", {
         p_request: request,
         p_request_hash: hash(JSON.stringify(request)),
         p_token_hash: hash(statusToken),

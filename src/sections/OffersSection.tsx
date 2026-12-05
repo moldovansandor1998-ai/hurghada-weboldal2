@@ -23,7 +23,7 @@ export default function OffersSection() {
     <section className="mx-auto max-w-[1200px] px-4 sm:px-6">
       {!SHOW_PREPAID_PACKAGES && <header className="mx-auto mb-10 max-w-3xl text-center">
         <h1 className="text-3xl font-black text-slate-900 sm:text-4xl">{en ? 'Hurghada excursion offers' : 'Hurghadai programajánlatok és kedvezmények'}</h1>
-        <p className="mt-4 text-slate-600">{en ? 'Explore our current offers and check the conditions below. Contact us on WhatsApp before booking.' : 'Nézd meg az aktuális ajánlatainkat és az alábbi feltételeket. Foglalás előtt egyeztess velünk WhatsAppon.'}</p>
+        <p className="mt-4 text-slate-600">{en ? 'See the current offers. Book by card online or arrange your booking on WhatsApp.' : 'Nézd meg az aktuális ajánlatainkat. Foglalj online kártyával, vagy egyeztess velünk WhatsAppon.'}</p>
       </header>}
       {SHOW_PREPAID_PACKAGES && <>
       <div className="mx-auto mb-10 max-w-3xl text-center">
@@ -61,8 +61,17 @@ export default function OffersSection() {
       </>}
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <article className="rounded-3xl border-2 border-emerald-200 bg-white p-5 shadow-sm sm:p-6">
+          <p className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800"><Gift size={15} />{en?'Free excursion':'Ajándék program'}</p>
+          <h2 className="mt-3 text-2xl font-black text-slate-900">{en?'FREE SUPER SAFARI':'INGYEN SUPER SAFARI'}</h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-700">{en?'Choose three different paid excursions and add Super Safari to the same booking. It’s free for each guest joining all three paid excursions. Not valid with package rates.':'Foglalj három különböző fizetős programot, és add hozzá a Super Safarit ugyanahhoz a foglaláshoz. A Super Safari annak jár ajándékba, aki mindhárom fizetős programon részt vesz. Csomagárral nem vonható össze.'}</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Link to="/foglalas" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800">{en?'Build your booking':'Összeállítom a programokat'}</Link>
+            <a href={`https://wa.me/${WHATSAPP_NUMBER.replace('+', '')}?text=${encodeURIComponent(en?'Hi! I would like to book three excursions with the free Super Safari offer.':'Szia! Az ajándék Super Safari akcióval szeretnék három programot foglalni.')}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 px-4 text-sm font-bold text-emerald-800"><MessageCircle size={17} /> WhatsApp</a>
+          </div>
+        </article>
         <LegacyOffer title={en ? 'Free airport transfer' : 'Ingyenes reptéri transzfer'} color="sky" lines={en ? ['Free airport-to-hotel transfer', 'Free hotel-to-airport transfer', 'Minimum 5 guests and 4 excursions'] : ['Ingyenes transzfer a reptérről a hotelbe', 'Ingyenes visszaút a hotelből a reptérre', 'Minimum 5 fő és minimum 4 program']} />
-        <LegacyOffer title={en ? '3+1 promotion' : '3+1 akció'} color="red" lines={en ? ['Book 3 excursions and get the 4th one free', 'The cheapest excursion is free', 'Cannot be combined with package prices'] : ['Foglalj 3 programot, és a 4. program ingyenes', 'A legolcsóbb program ingyenes', 'Csomagárakkal nem vonható össze']} />
+
       </div>
     </section>
   </main>

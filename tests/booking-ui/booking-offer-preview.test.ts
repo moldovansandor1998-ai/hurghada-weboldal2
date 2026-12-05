@@ -1,12 +1,25 @@
 import {expect,it} from 'vitest'
 import {previewBasketOffer} from '../../src/lib/bookingOfferPreview'
-it('shows the discount even with no dates, hotel or final quote',()=>{
- const fares=[42,250,30,30,40].map(p=>({adults:7,children:0,infants:0,adultPriceCents:p*100,childPriceCents:null,infantPriceCents:null}))
- expect(previewBasketOffer(fares)).toEqual({discountCents:21000,eligiblePeople:7,airportTransfer:true});
- expect(fares.reduce((sum,f)=>sum+f.adults*f.adultPriceCents,0)-previewBasketOffer(fares).discountCents).toBe(253400)
+
+const trip=(slug:string,adults:number,adultPriceCents=5000,children=0,infants=0,childPriceCents=2500,infantPriceCents=0)=>({slug,adults,children,infants,adultPriceCents,childPriceCents,infantPriceCents})
+
+it('discounts the actual Super Safari fare, not the cheapest excursion',()=>{
+ const fares=[trip('orange-bay',7,2500),trip('luxor',7,6500),trip('aquarium',3,2000),trip('super-safari',7,3000)]
+ expect(previewBasketOffer(fares)).toEqual({discountCents:9000,eligiblePeople:3,airportTransfer:true})
+ expect(previewBasketOffer(fares.slice(0,3))).toEqual({discountCents:0,eligiblePeople:0,airportTransfer:false})
 })
-it('only discounts 3 of 7 when four trips cover 3 guests',()=>{
- const fares=[42,30,65,25].map((p,i)=>({adults:i<2?7:3,children:0,infants:0,adultPriceCents:p*100,childPriceCents:null,infantPriceCents:null}))
- expect(previewBasketOffer(fares).discountCents).toBe(7500);
- expect(previewBasketOffer(fares.slice(0,3)).discountCents).toBe(0);
+it('requires three other distinctly named paid excursions, regardless of departures',()=>{
+ const fares=[trip('orange-bay',7),trip('orange-bay',7),trip('aquarium',7),trip('super-safari',7)]
+ expect(previewBasketOffer(fares)).toEqual({discountCents:0,eligiblePeople:0,airportTransfer:true})
+ expect(previewBasketOffer([...fares,trip('spa',2)]).discountCents).toBe(10000)
+})
+it('keeps adult and child seats separate and excludes zero-priced infant seats',()=>{
+ const fares=[trip('orange-bay',7,3000,2,3),trip('luxor',7,3000,2,3),trip('spa',3,3000,2,3),trip('super-safari',3,3000,3,3)]
+ expect(previewBasketOffer(fares)).toEqual({discountCents:14000,eligiblePeople:5,airportTransfer:true})
+ const zeroChildFare={...fares[1],childPriceCents:0}
+ expect(previewBasketOffer([fares[0],zeroChildFare,...fares.slice(2)]).eligiblePeople).toBe(3)
+})
+it('uses each Safari entitlement once when the basket contains multiple Safari dates',()=>{
+ const fares=[trip('orange-bay',3),trip('luxor',3),trip('spa',3),trip('super-safari',2,3000),trip('super-safari',2,3000)]
+ expect(previewBasketOffer(fares)).toEqual({discountCents:9000,eligiblePeople:3,airportTransfer:false})
 })

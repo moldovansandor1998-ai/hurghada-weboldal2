@@ -1,4 +1,4 @@
-import { previewBasketOffer } from '@/lib/bookingOfferPreview';
+import { previewBasketOffer, safariEligibleSeats } from '@/lib/bookingOfferPreview';
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -80,6 +80,7 @@ function CardBookingForm({ program:initialProgram,catalog }: { program: BookingP
   const [departureTime, setDepartureTime] = useState(program.departureTimes.length === 1 ? program.departureTimes[0] : '')
   const [extras,setExtras]=useState<ExtraTrip[]>([])
   const [newExtra,setNewExtra]=useState<number|null>(null)
+  const [safariDeclined,setSafariDeclined]=useState(false)
   const extraEditor=useRef<HTMLDivElement>(null)
   const addProgramLabel=en?'Add excursion':'Program hozzáadása'
   useEffect(()=>{
@@ -116,7 +117,31 @@ function CardBookingForm({ program:initialProgram,catalog }: { program: BookingP
     const p=catalog.find(x=>x.id===r.programId)
     return p?[{program:p,date:r.excursionDate,time:r.departureTime,...r}]:[]
   })]
-  const earlyOffer=previewBasketOffer(previewTrips.map(x=>({...x.program,adults:x.adults,children:x.children,infants:x.infants})))
+  const asFare=(x:typeof previewTrips[number])=>({...x.program,adults:x.adults,children:x.children,infants:x.infants})
+  const earlyOffer=previewBasketOffer(previewTrips.map(asFare))
+  const safari=catalog.find(p=>p.slug==='super-safari')
+  const safariSelected=previewTrips.some(x=>x.program.slug==='super-safari')
+  const scheduledFares=previewTrips.filter(x=>{
+    if(!x.date||!x.time) return false
+    const d=new Date(x.date+'T12:00:00')
+    return isOperatingDate(d,x.program.operatingWeekdays) && bookableTimes(d,x.program.departureTimes,x.program.bookingLeadMinutes??840).includes(x.time)
+  }).map(asFare)
+  const safariSeats=safariEligibleSeats(scheduledFares)
+  const eligibleSafariGuests={
+    adults:(safari?.adultPriceCents??0)>0?safariSeats.adults:0,
+    children:(safari?.childPriceCents??0)>0?safariSeats.children:0,
+    infants:(safari?.infantPriceCents??0)>0?safariSeats.infants:0,
+  }
+  // Each reservation line requires an adult; do not add a paid chaperone silently.
+  const canOfferSafari=!!safari && canAdd && !safariSelected && eligibleSafariGuests.adults>0
+  function addFreeSafari(){
+    if(!safari||!canOfferSafari)return
+    setTermsAccepted(false)
+    setNewExtra(extras.length)
+    setExtras(rows=>rows.length<7&&!rows.some(x=>x.programId===safari.id)
+      ? [...rows,{...emptyTrip,...eligibleSafariGuests,programId:safari.id}]
+      : rows)
+  }
   const previewTotal=previewTrips.reduce((sum,i)=>sum+i.adults*i.program.adultPriceCents+i.children*(i.program.childPriceCents??0)+i.infants*(i.program.infantPriceCents??0),0)
   const additionalSelections=useMemo(()=>extras.map(item=>({...item,termsVersion:catalog.find(p=>p.id===item.programId)?.termsVersion??''})),[extras,catalog])
   const extrasValid=additionalSelections.every(row=>{
@@ -201,9 +226,9 @@ function CardBookingForm({ program:initialProgram,catalog }: { program: BookingP
           const selected=catalog.find(item=>item.id===row.programId)
           const update=(values:Partial<ExtraTrip>)=>{setTermsAccepted(false);setExtras(rows=>rows.map((r,i)=>i===index?{...r,...values}:r))}
           const times=row.excursionDate&&selected?bookableTimes(new Date(row.excursionDate+'T12:00:00'),selected.departureTimes,selected.bookingLeadMinutes??840):[]
-          return <div ref={newExtra===index?extraEditor:undefined} className="mt-4 scroll-mt-24 rounded-2xl border border-sky-200 bg-white p-3 sm:p-4" key={index}>
+          return <div data-booking-selection={selected?.slug||""} ref={newExtra===index?extraEditor:undefined} className="mt-4 scroll-mt-24 rounded-2xl border border-sky-200 bg-white p-3 sm:p-4" key={index}>
             <p className="mb-3 text-xs font-bold uppercase tracking-wider text-sky-800">{en?'Excursion':'Program'} {index+2}</p>
-            <ProgramPicker catalog={catalog} selected={row.programId} en={en} disabled={submitting} forceOpen={newExtra===index} onPick={id=>{setNewExtra(null);update({...emptyTrip,adults:row.adults,programId:id})}} />
+            <ProgramPicker catalog={catalog} selected={row.programId} en={en} disabled={submitting} forceOpen={newExtra===index&&!selected} onPick={id=>{setNewExtra(null);update({...emptyTrip,adults:row.adults,programId:id})}} />
             {selected&&<><Field label={en?'Date':'Nap'}><BookingCalendar selected={row.excursionDate?new Date(row.excursionDate+'T12:00:00'):undefined} onSelect={d=>update({excursionDate:d?calendarDate(d):'',departureTime:d&&bookableTimes(d,selected.departureTimes,selected.bookingLeadMinutes??840).length===1?bookableTimes(d,selected.departureTimes,selected.bookingLeadMinutes??840)[0]:''})} weekdays={selected.operatingWeekdays} canSelect={d=>bookableTimes(d,selected.departureTimes,selected.bookingLeadMinutes??840).length>0} disabled={submitting}/></Field>
             {dateOnlyDeparture(selected.departureTimes) ? <p className="mt-2 text-sm">{en?'Exact time arranged on WhatsApp; book by 10:00 Egypt time the day before.':'A pontos időpontot WhatsAppon egyeztetjük. Határidő: előző nap 10:00, egyiptomi idő szerint.'}</p> : <Field label={en?'Time':'Indulás'}><select className={inputClass} required disabled={submitting} value={row.departureTime} onChange={e=>update({departureTime:e.target.value})}><option value="">{en?'Select':'Válassz'}</option>{times.map(t=><option key={t} value={t}>{departureLabel(selected.slug,t,en)}</option>)}</select></Field>}
             <div className="mt-3 grid gap-4 sm:grid-cols-3"><Counter label={en?'Adults':'Felnőttek'} price={selected.adultPriceCents} min={1} value={row.adults} setValue={adults=>update({adults})} disabled={submitting}/>{selected.childPriceCents!==null&&<Counter label={selected.childLabel||'Gyermekek'} price={selected.childPriceCents} min={0} value={row.children} setValue={children=>update({children})} disabled={submitting}/>}
@@ -213,13 +238,24 @@ function CardBookingForm({ program:initialProgram,catalog }: { program: BookingP
         })}
         {extras.length>=7&&<p className="mt-3 text-xs text-slate-600">{en?'A booking can include up to 8 excursions.':'Egy foglalásba legfeljebb 8 program fér.'}</p>}
       </section>
+      <div aria-live="polite">
+        {canOfferSafari&&!safariDeclined&&<section data-testid="free-safari-offer" aria-labelledby="free-safari-title" className="rounded-3xl border-2 border-emerald-300 bg-emerald-50 p-4 shadow-sm sm:p-6">
+          <h2 id="free-safari-title" className="flex items-center gap-2 text-xl font-black text-emerald-900"><Sparkles size={23} aria-hidden/>{en?'FREE SUPER SAFARI':'INGYEN SUPER SAFARI'}</h2>
+          <p className="mt-2 text-sm font-semibold text-emerald-950">{en?`Your three paid excursions unlock a free Super Safari for ${eligibleSafariGuests.adults+eligibleSafariGuests.children+eligibleSafariGuests.infants} guests. Pick a date to add it.`:`A három fizetős program mellé ${eligibleSafariGuests.adults+eligibleSafariGuests.children+eligibleSafariGuests.infants} főnek jár ajándékba. Válassz napot, ha szeretnéd hozzáadni.`}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick={addFreeSafari} className="rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-800">{en?'Choose Super Safari date':'Dátumot választok'}</button>
+            <button type="button" onClick={()=>setSafariDeclined(true)} className="rounded-xl border border-emerald-300 bg-white px-4 py-3 text-sm font-semibold text-emerald-900">{en?'No thanks':'Nem szeretném'}</button>
+          </div>
+        </section>}
+        {canOfferSafari&&safariDeclined&&<button type="button" onClick={()=>setSafariDeclined(false)} className="text-sm font-semibold text-emerald-800 underline underline-offset-4">{en?'Show the free Super Safari offer again':'Mégis megnézem az ajándék Super Safarit'}</button>}
+      </div>
       <details className="rounded-2xl border border-sky-200 bg-white p-4" aria-label={en?'Booking offers':'Foglalási ajánlatok'}>
-        <summary className="flex cursor-pointer list-none items-center gap-2 font-bold text-sky-900 [&::-webkit-details-marker]:hidden"><Sparkles size={17} aria-hidden/>{en?'Offers: 3+1 and airport transfer':'Ajánlatok: 3+1 és reptéri transzfer'}<ChevronDown size={17} className="ml-auto" aria-hidden/></summary>
+        <summary className="flex cursor-pointer list-none items-center gap-2 font-bold text-sky-900 [&::-webkit-details-marker]:hidden"><Sparkles size={17} aria-hidden/>{en?'Offers: free Super Safari and airport transfer':'Ajánlatok: ajándék Super Safari és reptéri transzfer'}<ChevronDown size={17} className="ml-auto" aria-hidden/></summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <article className="rounded-xl bg-white p-3"><h3 className="font-semibold">{en?'Free return airport transfer':'Ingyenes oda-vissza reptéri transzfer'}</h3><p className="mt-1 text-sm text-slate-700">{en?'At least 5 guests and 4 excursions. Flight and hotel details are confirmed on WhatsApp.':'Minimum 5 fő és 4 program. A járatot és az időpontot WhatsAppon egyeztetjük.'}</p></article>
-          <article className="rounded-xl bg-white p-3"><h3 className="font-semibold">{en?'3+1 excursion offer':'3+1 akció'}</h3><p className="mt-1 text-sm text-slate-700">{en?'Book four excursions and the cheapest excursion is free. Not valid with package rates. The checkout calculates the discount from the booked headcounts.':'Négy programból a legolcsóbb ingyenes. Csomagárral nem vonható össze. A kosár a megadott létszámok alapján automatikusan levonja a kedvezményt.'}</p></article>
+          <article className="rounded-xl bg-white p-3"><h3 className="font-semibold">{en?'Free Super Safari':'Ajándék Super Safari'}</h3><p className="mt-1 text-sm text-slate-700">{en?'Choose three different paid excursions and add Super Safari to the same booking. Super Safari is free for the guests taking all three paid excursions. Not valid with package rates.':'Válassz három különböző fizetős programot, és add hozzá a Super Safarit ugyanahhoz a foglaláshoz. A Super Safari annak jár ajándékba, aki mindhárom fizetős programon részt vesz. Csomagárral nem vonható össze.'}</p></article>
         </div>
-        <a className="mt-3 inline-block text-sm font-semibold text-emerald-800 underline" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${WHATSAPP_NUMBER.replace('+','')}?text=${encodeURIComponent(en?'Hi! I would like to ask about the 3+1 excursion offer or the free airport transfer.':'Szia! A 3+1 akcióról vagy az ingyenes reptéri transzferről szeretnék egyeztetni.')}`}>{en?'Ask about an offer on WhatsApp':'Egyeztetés az ajánlatokról WhatsAppon'}</a>
+        <a className="mt-3 inline-block text-sm font-semibold text-emerald-800 underline" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${WHATSAPP_NUMBER.replace('+','')}?text=${encodeURIComponent(en?'Hi! I would like to ask about the free Super Safari or the free airport transfer.':'Szia! Az ajándék Super Safariról vagy az ingyenes reptéri transzferről szeretnék egyeztetni.')}`}>{en?'Ask about an offer on WhatsApp':'Egyeztetés az ajánlatokról WhatsAppon'}</a>
       </details>
       <section id="booking-contact" className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-7"><Step number="2" title={en ? 'Hotel pick-up and contact' : 'Szállodai transzfer és elérhetőség'} /><div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label={en ? 'Hotel name' : 'Szálloda neve'}><input required autoComplete="organization" maxLength={160} value={customer.hotel} onChange={(event) => setCustomer({ ...customer, hotel: event.target.value })} className={inputClass} disabled={submitting} /></Field>
@@ -247,9 +283,9 @@ function CardBookingForm({ program:initialProgram,catalog }: { program: BookingP
       </ul>
       {!currentQuote&&<div className="mt-3 space-y-2">
         <div className="flex justify-between gap-2 font-bold"><span>{en?'Excursions subtotal':'Programok részösszege'}</span><span>{eur(previewTotal,language)}</span></div>
-        {earlyOffer.discountCents>0&&<><div className="flex justify-between gap-2 text-sm font-semibold text-emerald-800"><span>3+1 · {earlyOffer.eligiblePeople} {en?'guests':'fő'}</span><span>−{eur(earlyOffer.discountCents,language)}</span></div><div className="flex justify-between gap-2 font-bold"><span>{en?'Excursions after 3+1':'Programok a 3+1 kedvezménnyel'}</span><span>{eur(previewTotal-earlyOffer.discountCents,language)}</span></div><p className="text-xs text-slate-600">{en?'Before any hotel transfer fees and coupon.':'A transzferdíj és a kupon nélkül.'}</p></>}
+        {earlyOffer.discountCents>0&&<><div className="flex justify-between gap-2 text-sm font-semibold text-emerald-800"><span>Super Safari · {earlyOffer.eligiblePeople} {en?'guests':'fő'}</span><span>−{eur(earlyOffer.discountCents,language)}</span></div><div className="flex justify-between gap-2 font-bold"><span>{en?'Excursions after the discount':'Programok a kedvezménnyel'}</span><span>{eur(previewTotal-earlyOffer.discountCents,language)}</span></div><p className="text-xs text-slate-600">{en?'Before any hotel transfer fees and coupon.':'A transzferdíj és a kupon nélkül.'}</p></>}
       </div>}
-      <div className="my-5 border-t pt-4">{currentQuote ? <>{!!currentQuote.offers?.discountCents && <p className="mb-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">3+1: {currentQuote.offers.eligiblePeople} {en?'eligible guests':'főre jár az ingyenes program'}</p>}{currentQuote.offers?.airportTransfer && <p className="mb-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-900">{en?'Free return airport transfer; flight details arranged on WhatsApp.':'Ingyenes oda-vissza reptéri transzfer. A járatot WhatsAppon egyeztetjük.'}</p>}{currentQuote.transferPending && <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{en ? 'Hotel transfer is not included in this payment. If a surcharge applies, we will confirm it separately by WhatsApp; no automatic charge.' : 'A transzfer még egyeztetendő. Az esetleges felárat WhatsAppon jelezzük; a kártyát utólag nem terheljük automatikusan.'}</p>}<div className="space-y-2 text-sm text-slate-600">{currentQuote.lineItems?.map((item, index) => <div key={index} className="flex justify-between gap-3"><span>{item.label}</span><span className="whitespace-nowrap font-semibold">{eur(item.amountCents, language)}</span></div>)}</div><div className="mt-4 flex items-end justify-between gap-3"><span className="font-bold">{en ? 'Total' : 'Összesen'}</span><strong className="text-3xl font-black text-slate-900">{eur(currentQuote.totalCents, language)}</strong></div><p className="mt-2 text-xs text-slate-500">{en ? 'One-time full payment. No subscription.' : 'Egyszeri teljes fizetés. Nem előfizetés.'}</p></> : <p className="text-sm text-slate-500" role="status">{eligibleDate && eligibleTime && extrasValid && selection.hotelName ? (en ? 'Calculating the confirmed total…' : 'A pontos végösszeg számítása…') : (en ? 'Choose a departure and enter your hotel to see the total.' : 'A transzferrel és kuponnal együtt számolt végösszeghez válassz indulást minden programhoz, és írd be a szállodát.')}</p>}</div>
+      <div className="my-5 border-t pt-4">{currentQuote ? <>{!!currentQuote.offers?.discountCents && <p className="mb-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">Super Safari: {currentQuote.offers.eligiblePeople} {en?'guests go free':'főnek ajándék'}</p>}{currentQuote.offers?.airportTransfer && <p className="mb-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-900">{en?'Free return airport transfer; flight details arranged on WhatsApp.':'Ingyenes oda-vissza reptéri transzfer. A járatot WhatsAppon egyeztetjük.'}</p>}{currentQuote.transferPending && <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{en ? 'Hotel transfer is not included in this payment. If a surcharge applies, we will confirm it separately by WhatsApp; no automatic charge.' : 'A transzfer még egyeztetendő. Az esetleges felárat WhatsAppon jelezzük; a kártyát utólag nem terheljük automatikusan.'}</p>}<div className="space-y-2 text-sm text-slate-600">{currentQuote.lineItems?.map((item, index) => <div key={index} className="flex justify-between gap-3"><span>{item.label}</span><span className="whitespace-nowrap font-semibold">{eur(item.amountCents, language)}</span></div>)}</div><div className="mt-4 flex items-end justify-between gap-3"><span className="font-bold">{en ? 'Total' : 'Összesen'}</span><strong className="text-3xl font-black text-slate-900">{eur(currentQuote.totalCents, language)}</strong></div><p className="mt-2 text-xs text-slate-500">{en ? 'One-time full payment. No subscription.' : 'Egyszeri teljes fizetés. Nem előfizetés.'}</p></> : <p className="text-sm text-slate-500" role="status">{eligibleDate && eligibleTime && extrasValid && selection.hotelName ? (en ? 'Calculating the confirmed total…' : 'A pontos végösszeg számítása…') : (en ? 'Choose a departure and enter your hotel to see the total.' : 'A transzferrel és kuponnal együtt számolt végösszeghez válassz indulást minden programhoz, és írd be a szállodát.')}</p>}</div>
       <div className="mb-4 rounded-xl bg-slate-50 p-3">
         <Field label={en ? 'Coupon code (optional)' : 'Kuponkód (nem kötelező)'}><input value={couponInput} disabled={submitting} maxLength={48} autoComplete="off" className={inputClass} onChange={e=>setCouponInput(e.target.value)} /></Field>
         <button type="button" className="mt-2 text-sm font-bold text-sky-800" disabled={submitting || !couponInput.trim()} onClick={()=>setCouponCode(couponInput.trim().toUpperCase())}>{en ? 'Apply coupon' : 'Kupon alkalmazása'}</button>

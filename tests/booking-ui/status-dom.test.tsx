@@ -116,4 +116,56 @@ describe('mounted status page with mock API',()=>{
   await act(async()=>root.unmount());dom.window.close()
  })
 
+ it.each(['accept','decline'] as const)('shows Super Safari only after three valid paid excursions and can %s',async(mode)=>{
+  const {JSDOM}=require(jsdomPath)
+  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/foglalas/first'})
+  for(const key of ['window','document','navigator','sessionStorage','HTMLElement']) vi.stubGlobal(key,dom.window[key])
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true)
+  const scrolled=vi.fn()
+  dom.window.HTMLElement.prototype.scrollIntoView=scrolled
+  const base={currency:'EUR',childPriceCents:1000,infantPriceCents:0,operatingWeekdays:[0,1,2,3,4,5,6],departureTimes:['08:00'],termsVersion:'v1',cancellationTerms:'Test terms'}
+  const programs=['first','second','third','super-safari'].map(slug=>({...base,id:slug,slug,name:slug==='super-safari'?'Super Safari':slug,adultPriceCents:slug==='super-safari'?3000:4000}))
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({enabled:true,programs}))))
+  const root=createRoot(document.getElementById('root')!)
+  const click=async(b:HTMLButtonElement)=>{expect(b).not.toBeNull();await act(async()=>b.click())}
+  const offer=()=>document.querySelector('[data-testid="free-safari-offer"]')
+  const selectDay=async(section:string)=>click(document.querySelector<HTMLButtonElement>(section+' [data-day] button:not([disabled])')!)
+  const add=async(slug:string)=>{
+    await click(document.querySelector<HTMLButtonElement>('form > nav button')!)
+    await click(document.querySelector<HTMLButtonElement>(`[data-program-card="${slug}"]`)!)
+  }
+  await act(async()=>root.render(<MemoryRouter initialEntries={['/foglalas/first']}><Routes><Route path="/foglalas/:programId" element={<BookingPage />} /></Routes></MemoryRouter>))
+  await selectDay('#booking-trips')
+  await add('second')
+  await selectDay('[data-booking-selection="second"]')
+  await add('third')
+  expect(offer()).toBeNull()
+  await selectDay('[data-booking-selection="third"]')
+  expect(offer()?.querySelector('h2')?.textContent).toBe('INGYEN SUPER SAFARI')
+  expect(offer()?.textContent).toContain('1 főnek')
+  const option=Array.from(offer()?.querySelectorAll('button')??[]).find(b=>b.textContent===(mode==='accept'?'Dátumot választok':'Nem szeretném'))
+  await click(option!)
+  expect(offer()).toBeNull()
+  const row='[data-booking-selection="super-safari"]'
+  if(mode==='accept'){
+    expect(document.querySelectorAll(row)).toHaveLength(1)
+    expect(scrolled).toHaveBeenCalled()
+    expect(document.querySelector(`${row} [data-day] button[aria-pressed="true"]`)).toBeNull()
+    expect(document.querySelector<HTMLSelectElement>(`${row} select[required]`)?.value).toBe('')
+    expect(document.querySelector('aside ul')?.textContent).toContain('Super Safari')
+    await selectDay(row)
+    expect(document.querySelector<HTMLSelectElement>(`${row} select[required]`)?.value).toBe('08:00')
+    expect(document.querySelectorAll(row)).toHaveLength(1)
+    expect(document.querySelector('aside')?.textContent).toContain('Programok a kedvezménnyel')
+  }else{
+    expect(document.querySelector(row)).toBeNull()
+    expect(document.querySelector('aside ul')?.textContent).not.toContain('Super Safari')
+    expect(document.querySelector('aside')?.textContent).not.toContain('Programok a kedvezménnyel')
+    const restore=Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Mégis megnézem az ajándék Super Safarit')
+    await click(restore!)
+    expect(offer()).not.toBeNull()
+  }
+  await act(async()=>root.unmount());dom.window.close()
+ })
+
 })

@@ -1,20 +1,49 @@
-type Fare = { adults:number;children:number;infants:number;adultPriceCents:number;childPriceCents:number|null;infantPriceCents:number|null }
-export function previewBasketOffer(fares:Fare[]) {
- const sizes=(t:Fare)=>[t.adults,t.children,t.infants]
- const prices=(t:Fare)=>[t.adultPriceCents,t.childPriceCents??0,t.infantPriceCents??0]
- const sum=(xs:number[])=>xs.reduce((s,x)=>s+x,0)
- let discountCents=0,eligiblePeople=0;
- for(let a=0;a<fares.length;a++)for(let b=a+1;b<fares.length;b++)for(let c=b+1;c<fares.length;c++)for(let d=c+1;d<fares.length;d++){
-   const group=[fares[a],fares[b],fares[c],fares[d]],people=Math.min(...group.map(t=>sum(sizes(t))))
-   const shared=[0,1,2].map(i=>Math.min(...group.map(t=>sizes(t)[i])))
-   const cents=Math.min(...group.map(t=>{
-      const n=sizes(t),p=prices(t);let total=sum(shared.map((n,i)=>n*p[i])),left=people-sum(shared)
-      for(const seat of n.map((v,i)=>({n:v-shared[i],p:p[i]})).sort((x,y)=>x.p-y.p)){
-        const take=Math.min(left,seat.n);total+=take*seat.p;left-=take
-      }
-      return total
-   }))
-   if(people>eligiblePeople||(people===eligiblePeople&&cents>discountCents)){eligiblePeople=people;discountCents=cents}
+type Fare = {
+ slug: string
+ adults: number
+ children: number
+ infants: number
+ adultPriceCents: number
+ childPriceCents: number | null
+ infantPriceCents: number | null
+}
+
+const seats = (trip: Fare) => [trip.adults, trip.children, trip.infants]
+const prices = (trip: Fare) => [trip.adultPriceCents, trip.childPriceCents ?? 0, trip.infantPriceCents ?? 0]
+
+export function safariEligibleSeats(fares: Fare[]) {
+ // Infer overlapping travellers separately for each paid fare category.
+ // Multiple departures of one programme count at most once.
+ const [adults,children,infants] = [0, 1, 2].map(category => {
+   const perProgram = new Map<string, number>()
+   for (const trip of fares) {
+     if (trip.slug === 'super-safari' || prices(trip)[category] <= 0) continue
+     perProgram.set(trip.slug, Math.max(perProgram.get(trip.slug) ?? 0, seats(trip)[category]))
+   }
+   return [...perProgram.values()].sort((a, b) => b - a)[2] ?? 0
+ })
+ return {adults,children,infants}
+}
+
+export function previewBasketOffer(fares: Fare[]) {
+ let eligiblePeople = 0
+ let discountCents = 0
+ const eligibility=safariEligibleSeats(fares)
+ const eligible=[eligibility.adults,eligibility.children,eligibility.infants]
+
+ for (const category of [0, 1, 2]) {
+   let remaining = eligible[category]
+   for (const trip of fares) {
+     if (!remaining || trip.slug !== 'super-safari' || prices(trip)[category] <= 0) continue
+     const free = Math.min(remaining, seats(trip)[category])
+     remaining -= free
+     eligiblePeople += free
+     discountCents += free * prices(trip)[category]
+   }
  }
- return {discountCents,eligiblePeople,airportTransfer:fares.length>=4&&fares.some(t=>sum(sizes(t))>=5)}
+
+ return {
+   discountCents, eligiblePeople,
+   airportTransfer: fares.length >= 4 && fares.some(t => t.adults + t.children + t.infants >= 5),
+ }
 }
