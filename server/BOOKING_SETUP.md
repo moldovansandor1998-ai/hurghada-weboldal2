@@ -102,7 +102,7 @@ separate approval. Verify account permissions through approved setup.
   cannot be assumed to expire merely because our payment link is hidden.
 - Required email and WhatsApp; Hungarian 06 and international formats accepted.
   A format check is not proof that a number is registered with WhatsApp.
-  Dispatch is manual, the prior evening 20:00–22:00 local. Paid bookings after
+  Dispatch is manual, the prior evening 20:00–21:00 local. Paid bookings after
   that window are flagged in admin and still follow the agreed deadline.
 - Do not enable production until account eligibility, tax mode, Whop webhook and
   exact amount, sender, schedulable maintenance and the rollout prerequisites

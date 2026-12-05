@@ -75,7 +75,7 @@ function pickupAfterDispatch(order: { starts_at: string; provider_paid_at?: stri
   if (!Number.isFinite(start.getTime())) return false;
   const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(start).map(x=>[x.type,x.value]));
   const prev=new Date(Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day)-1)).toISOString().slice(0,10);
-  return Date.parse(order.provider_paid_at)>=cairoDepartureMs(prev,'22:00');
+  return Date.parse(order.provider_paid_at)>=cairoDepartureMs(prev,'21:00');
 }
 const statusLabel = (value: string) =>
   ({
