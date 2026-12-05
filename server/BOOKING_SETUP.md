@@ -110,7 +110,7 @@ separate approval. Verify account permissions through approved setup.
 
 ## Whop integration and guarantees
 
-Pinned current API: `https://api.whop.com/api/v1`, `Api-Version-Date: 2026-11-03-1`.
+Pinned current API: `https://api.whop.com/api/v1`, `Api-Version-Date: 2026-12-04-3`.
 The current `variant` schema is used, not legacy `plan` checkout requests. Each
 order persists the exact checkout request before the network call and uses a stable
 provider Idempotency-Key. Never retry an uncertain creation beyond 23 hours, inside
@@ -123,7 +123,7 @@ multiple quantity, then the current checkout configuration is reread/validated.
 Required provider permissions include checkout create/read/delete, variant update,
 payment list/read, and metadata visibility. Test the exact account scopes in staging.
 
-Webhooks must use envelope `v1`, date pin `2026-11-03-1`, and the exact configured
+Webhooks must use envelope `v1`, date pin `2026-12-04-3`, and the exact configured
 account. Configure payment.succeeded, payment.failed, payment.pending,
 payment.canceled, refund.created/refund.updated, dispute.created/dispute.updated.
 The raw body is verified before parsing: HMAC-SHA256 of id.timestamp.raw-body,

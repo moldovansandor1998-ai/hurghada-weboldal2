@@ -1,6 +1,6 @@
 import { hotelZone, normalizeWhatsApp } from './booking-hotels.js';
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-export const API_VERSION = "2026-11-03-1";
+export const API_VERSION = "2026-12-04-3";
 export class BookingError extends Error {
   constructor(status, code, message) {
     super(message);
