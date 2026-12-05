@@ -65,7 +65,7 @@ export function getSeo(pathname: string, language: Language = 'hu') {
         : path === '/admin' || path === '/admin/foglalasok' ? 'Admin' : en ? 'Page not found' : 'Az oldal nem található';
   const description = localized ? `${localized.tagline} ${localized.bookingOnRequest ? (en ? 'Enquire about availability on WhatsApp.' : 'Érdeklődés és időpont-egyeztetés WhatsAppon.') : (en ? 'Programme details and hotel transfer. Booking on WhatsApp.' : 'Programrészletek és hoteltranszfer. Egyeztetés WhatsAppon.')}`
     : post ? post.excerpt : page ? (en ? page.enDescription : page.description) : '';
-  const title = `${name} | ${SITE_NAME}`;
+  const title = `${post?.seoTitle ?? name} | ${SITE_NAME}`;
   const url = `${SITE_URL}${path === '/' ? '/' : path}`;
   const image = program ? `${SITE_URL}${program.image}` : post ? `${SITE_URL}${post.coverImage}` : HOME_IMAGE;
   const organization = { '@type': 'TravelAgency', '@id': `${SITE_URL}/#organization`, name: SITE_NAME, url: `${SITE_URL}/`, telephone: WHATSAPP_NUMBER, sameAs: [FACEBOOK_URL], areaServed: { '@type': 'Place', name: 'Hurghada, Egyiptom' } };
@@ -73,7 +73,7 @@ export function getSeo(pathname: string, language: Language = 'hu') {
     '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: SITE_NAME, url: `${SITE_URL}/`, inLanguage: 'hu', publisher: { '@id': organization['@id'] },
   }, {
     '@type': post ? 'Article' : 'WebPage', '@id': `${url}#page`, url, name, ...(post ? { headline: post.title } : {}), description, image,
-    inLanguage: post ? 'hu' : language, isPartOf: { '@id': `${SITE_URL}/#website` }, ...(post ? { publisher: { '@id': organization['@id'] } } : {}),
+    inLanguage: post ? 'hu' : language, isPartOf: { '@id': `${SITE_URL}/#website` }, ...(post ? { publisher: { '@id': organization['@id'] }, ...(post.publishedAt ? { datePublished: post.publishedAt } : {}) } : {}),
   }] : [];
   if (program) graph.push({ '@type': 'TouristTrip', '@id': `${url}#trip`, name: localized!.name, description: localized!.tagline, image, url, provider: { '@id': organization['@id'] } });
   if (path !== '/' && exists) {

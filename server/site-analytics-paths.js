@@ -38,6 +38,7 @@ export const analyticsPaths = [
   "/program/orange-bay-plus",
   "/program/ozirea-vip",
   "/program/dolphin-house-scuba-diving",
+  "/blog/elso-nyaralas-hurghadaban-3-kirandulas",
   "/blog/korallbarat-naptej-hurghadaban",
   "/blog/idojaras-hurghadaban",
   "/blog/idojaras-egyiptomban",

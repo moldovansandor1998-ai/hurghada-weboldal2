@@ -3,6 +3,22 @@ import { ArrowLeft, BookOpen } from 'lucide-react';
 import { blogPosts } from '@/data/blog';
 import NotFound from '@/pages/NotFound';
 
+// The article text is rendered as React text nodes. Only known local-style paths
+// can become links; no raw HTML or external browser protocols are accepted.
+function articleInline(line: string) {
+  const token = /\[([^\]\n]+)\]\((\/[a-z0-9]+(?:[/-][a-z0-9]+)*(?:#[a-z0-9-]+)?)\)/g;
+  const parts = [];
+  let cursor = 0;
+  for (const match of line.matchAll(token)) {
+    const i = match.index ?? cursor;
+    parts.push(line.slice(cursor, i));
+    parts.push(<Link key={i} to={match[2]} className="font-semibold text-[#0369a1] underline decoration-sky-200 underline-offset-4 hover:decoration-sky-700">{match[1]}</Link>);
+    cursor = i + match[0].length;
+  }
+  parts.push(line.slice(cursor));
+  return parts;
+}
+
 export default function BlogDetail() {
   const { slug } = useParams<{ slug: string }>();
   const post = blogPosts.find((p) => p.slug === slug);
@@ -60,6 +76,17 @@ export default function BlogDetail() {
 
                 const firstLine = lines[0];
 
+                if (firstLine.startsWith('## ')) {
+                  return (
+                    <div key={idx}>
+                      <h2 className="text-[#1e293b] font-bold text-xl mb-2">{firstLine.slice(3)}</h2>
+                      {lines.slice(1).map((line, lIdx) => (
+                        <p key={lIdx} className="text-[#475569] text-sm sm:text-base leading-relaxed mb-1">{articleInline(line)}</p>
+                      ))}
+                    </div>
+                  );
+                }
+
                 // Check if this is a list section
                 if (firstLine === 'Fontos:') {
                   return (
@@ -103,7 +130,7 @@ export default function BlogDetail() {
                     <div key={idx}>
                       <h3 className="text-[#1e293b] font-bold text-base mb-2">{firstLine}</h3>
                       {lines.slice(1).map((line, lIdx) => (
-                        <p key={lIdx} className="text-[#475569] text-sm sm:text-base leading-relaxed mb-1">{line}</p>
+                        <p key={lIdx} className="text-[#475569] text-sm sm:text-base leading-relaxed mb-1">{articleInline(line)}</p>
                       ))}
                     </div>
                   );
@@ -113,7 +140,7 @@ export default function BlogDetail() {
                 return (
                   <div key={idx}>
                     {lines.map((line, lIdx) => (
-                      <p key={lIdx} className="text-[#475569] text-sm sm:text-base leading-relaxed mb-1">{line}</p>
+                      <p key={lIdx} className="text-[#475569] text-sm sm:text-base leading-relaxed mb-1">{articleInline(line)}</p>
                     ))}
                   </div>
                 );

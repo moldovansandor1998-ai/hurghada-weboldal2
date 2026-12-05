@@ -4,9 +4,44 @@ export interface BlogPost {
   excerpt: string;
   content: string;
   coverImage: string;
+  publishedAt?: string;
+  seoTitle?: string;
 }
 
 export const blogPosts: BlogPost[] = [
+  {
+    slug: 'elso-nyaralas-hurghadaban-3-kirandulas',
+    title: 'Első nyaralás Hurghadában: 3 kirándulás, 3 különböző élmény',
+    seoTitle: 'Első nyaralás Hurghadában: 3 kirándulás',
+    excerpt: 'Három kirándulás az első hurghadai nyaraláshoz: Orange Bay hajóval, kairói piramisok és Grand Aquarium. Tippek az időbeosztáshoz és a foglaláshoz.',
+    coverImage: '/images/orange-bay-new.jpg',
+    publishedAt: '2026-12-05',
+    content: `Ha először jársz Hurghadában, nem kell minden napra programot szervezned. Egy hajós nap, egy kairói kirándulás és egy rövidebb helyi program már három egészen más élményt ad. Így a szállodában és a parton is marad időd pihenni.
+
+## 1. Orange Bay, ha a Vörös-tenger az első a listádon
+
+Ha egyetlen egész napos hajókirándulást választasz, én ezzel kezdenék. A szigeten strandolhatsz, útközben pedig két sznorkelmegálló van. A felszerelést és az ebédet a hajóúthoz adjuk. Akkor jó választás, ha a strandolást és a zátonyokat ugyanazon a napon szeretnéd látni.
+
+[Nézd meg az Orange Bay hajókirándulást](/program/orange-bay)
+
+## 2. Kairó és a GEM, ha a piramisokat is látni szeretnéd
+
+Ezen a túrán a gízai piramisok és a Szfinx mellett a Nagy Egyiptomi Múzeumot (GEM) is megnézheted. Ez a három közül a leghosszabb kirándulás: a transzfer már hajnalban indul, a visszaérkezés késő este várható. Másnapra én nem terveznék kora reggeli indulást.
+
+[Nézd meg a kairói piramisos és múzeumos programot](/program/kairo-gem)
+
+## 3. Grand Aquarium, ha csak fél napra mozdulnál ki
+
+Az akvárium jó választás, ha gyerekkel utazol, vagy nem szeretnél még egy egész napos túrát. A program körülbelül 3–4 órás, így a nap másik felére még belefér a strand vagy a medence.
+
+[Nézd meg a Grand Aquarium programot](/program/grand-aquarium)
+
+## Három fizetős program mellé ajándék Super Safari
+
+Ha ugyanabban a foglalásban mindhárom fizetős programon részt veszel, választhatsz egy ajándék Super Safari-időpontot is. A kedvezmény a részvételi díjra vonatkozik; egyes szállodáknál transzferfelár lehet. [Az ajánlat részletei](/ajanlatok)
+
+A [programlistán](/programok) megnézheted az aktuális árakat és indulási napokat. Összeállíthatod a saját programjaidat és fizethetsz egyben online kártyával. Ha inkább induláskor fizetnél, egyeztesd a foglalást velünk WhatsAppon.`,
+  },
   {
     slug: 'korallbarat-naptej-hurghadaban',
     title: 'Miért fontos a korallbarát naptej Hurghadában?',
