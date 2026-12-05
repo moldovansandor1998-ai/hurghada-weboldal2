@@ -38,8 +38,8 @@ const staticPages: Record<string, { title: string; description: string; enTitle:
     enTitle: 'Hurghada guest photos', enDescription: 'Browse photos from Hurghada excursions, share your own memories and read the guest photo voucher conditions.',
   },
   '/aszf': {
-    title: 'Általános szerződési feltételek', description: 'A Hurghada Programok foglalási és részvételi feltételei. Programcsomagok, lemondási szabályok és további tudnivalók.',
-    enTitle: 'Terms and conditions', enDescription: 'Read Hurghada Excursions booking and participation terms, package conditions and cancellation information.',
+    title: 'Általános szerződési feltételek', description: 'A Hurghada Programok foglalási és részvételi feltételei. Kártyás foglalás, időpont-módosítás és az aktuális Super Safari-ajánlat.',
+    enTitle: 'Terms and conditions', enDescription: 'Read Hurghada Excursions card booking terms, rescheduling rules and the current Super Safari offer.',
   },
 };
 

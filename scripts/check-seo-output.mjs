@@ -64,3 +64,11 @@ test('booking and analytics entry points are directly loadable, private and abse
   assert.ok(document.querySelector('#root'));
  }
 });
+
+test('terms omit the unreleased prepaid package while retaining active rules', async () => {
+  const { document } = new JSDOM(await readPage('/aszf')).window;
+  assert.doesNotMatch(document.querySelector('article').textContent, /előrefizetős (csomag|programcsomag)|kedvezményes programcsomag/i);
+  assert.match(document.querySelector('#kartyas-foglalas').textContent, /legalább 24 órával/);
+  assert.match(document.querySelector('#ajandek-super-safari').textContent, /három másik, különböző fizetős programra/);
+  assert.ok(document.querySelector('#statisztika'));
+});
