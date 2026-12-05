@@ -1,0 +1,150 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft, CalendarDays, Check, CreditCard, Loader2, LockKeyhole, MessageCircle, ShieldCheck } from 'lucide-react'
+import { programs, WHATSAPP_NUMBER } from '@/data/programs'
+import { useLanguage } from '@/lib/i18n'
+import { BookingRequestError, bookingRequest, clearPendingBooking, bookableTimes, calendarDate, eur, isOperatingDate, isWhopCheckoutUrl, randomStatusToken, readPendingBooking, requestFingerprint, savePendingBooking } from '@/lib/bookingClient'
+import BookingCalendar from '@/components/BookingCalendar'
+import type { BookingProgram, BookingQuote, PendingBooking } from '@/lib/bookingClient'
+
+const inputClass = 'mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-normal text-slate-900 outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-100 disabled:bg-slate-50 disabled:text-slate-400'
+
+export default function BookingPage() {
+  const { programId } = useParams()
+  const { language } = useLanguage()
+  const en = language === 'en'
+  const [catalog, setCatalog] = useState<BookingProgram[] | null>(null)
+  const [error, setError] = useState('')
+  const [enabled, setEnabled] = useState(true)
+  const selected = catalog?.find((item) => item.slug === programId)
+  const staticProgram = programs.find((item) => item.id === programId)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    bookingRequest<{ programs: BookingProgram[]; enabled?: boolean }>('catalog', { signal: controller.signal })
+      .then((data) => { setCatalog(data.programs); setEnabled(data.enabled !== false) })
+      .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'A foglalás nem tölthető be.') })
+    return () => controller.abort()
+  }, [])
+
+  return <main className="min-h-screen bg-gradient-to-b from-sky-50 to-slate-50 px-4 pb-16 pt-24 sm:px-6">
+    <div className="mx-auto max-w-6xl">
+      <Link to={programId ? `/program/${programId}` : '/'} className="mb-7 inline-flex items-center gap-2 text-sm font-semibold text-sky-700"><ArrowLeft size={16} />{en ? 'Back to excursions' : 'Vissza a programokhoz'}</Link>
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div><p className="mb-2 text-sm font-bold uppercase tracking-wider text-sky-700">{en ? 'Your next adventure' : 'A következő élményed'}</p><h1 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">{en ? 'Book and pay by card' : 'Foglalás és kártyás fizetés'}</h1><p className="mt-3 max-w-xl text-slate-600">{en ? 'Choose your excursion and departure, then pay securely online. Cash bookings are handled only on WhatsApp.' : 'Válassz programot és indulást, majd fizess biztonságosan online. Készpénzes foglalást kizárólag WhatsAppon intézünk.'}</p></div>
+        <span className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white px-4 py-2 text-sm font-semibold text-sky-800"><LockKeyhole size={16} />{en ? 'One-time payment in EUR' : 'Egyszeri fizetés euróban'}</span>
+      </div>
+      {error ? <Notice>{error}</Notice> : catalog === null ? <div className="rounded-3xl border bg-white p-12 text-center" role="status"><Loader2 className="mx-auto mb-3 animate-spin text-sky-600" />{en ? 'Loading departures…' : 'Indulások betöltése…'}</div> : !enabled ? <Notice>{en ? 'Online card booking is not available yet. No payment can be started.' : 'Az online kártyás foglalás még nem elérhető. Fizetés nem indítható.'}</Notice> : selected ? <CardBookingForm key={selected.id} program={selected} /> : <div className="rounded-3xl border bg-white p-6 shadow-sm sm:p-8">
+        <h2 className="text-xl font-bold">{staticProgram ? (en ? 'No online departures available' : 'Nincs elérhető online indulás') : (en ? 'Choose an excursion' : 'Válassz programot')}</h2>
+        {staticProgram && <p className="mt-3 text-slate-600">{en ? 'There are currently no bookable card-payment departures for this excursion. Please check back later.' : 'Ehhez a programhoz jelenleg nincs kártyával foglalható indulás. Kérjük, nézz vissza később.'}</p>}
+        {!staticProgram && !catalog.length && <p className="mt-3 text-slate-600">{en ? 'No online departures are available at the moment.' : 'Jelenleg nincs online foglalható indulás.'}</p>}
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">{catalog.map((item) => <Link key={item.id} to={`/foglalas/${item.slug}`} className="rounded-2xl border border-sky-100 bg-sky-50 p-4 transition hover:border-sky-400"><span className="font-bold text-slate-900">{item.name}</span><span className="mt-2 block text-sm font-semibold text-sky-700">{eur(item.adultPriceCents, language)} / {en ? 'adult' : 'felnőtt'}</span></Link>)}</div>
+      </div>}
+      <a href={`https://wa.me/${WHATSAPP_NUMBER.replace('+', '')}?text=${encodeURIComponent(en ? `Hello! I would like to book ${staticProgram?.name ?? 'an excursion'} and pay in cash.` : `Szia! Készpénzes foglalást szeretnék: ${staticProgram?.name ?? 'hurghadai program'}.`)}`} target="_blank" rel="noopener noreferrer" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 underline underline-offset-4"><MessageCircle size={17} />{en ? 'Book with cash payment on WhatsApp' : 'Készpénzes foglalás WhatsAppon'}</a>
+    </div>
+  </main>
+}
+
+function CardBookingForm({ program }: { program: BookingProgram }) {
+  const { language } = useLanguage()
+  const en = language === 'en'
+  const [date, setDate] = useState<Date | undefined>()
+  const [departureTime, setDepartureTime] = useState(program.departureTimes.length === 1 ? program.departureTimes[0] : '')
+  const [counts, setCounts] = useState({ adults: 1, children: 0, infants: 0 })
+  const [customer, setCustomer] = useState({ name: '', email: '', phone: '', hotel: '', room: '' })
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [quote, setQuote] = useState<{ fingerprint: string; data: BookingQuote } | null>(null)
+  const [error, setError] = useState('')
+  const [quoteError, setQuoteError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const submitLock = useRef(false)
+  const [pending, setPending] = useState<PendingBooking | null>(readPendingBooking)
+  const excursionDate = date ? calendarDate(date) : ''
+  const eligibleDate = Boolean(date && isOperatingDate(date, program.operatingWeekdays))
+  const lead = program.bookingLeadMinutes ?? (program.slug === 'mahmya-island' || program.slug.endsWith('-repulovel') ? 4320 : 840)
+  const availableTimes = date ? bookableTimes(date, program.departureTimes, lead) : program.departureTimes
+  const eligibleTime = availableTimes.includes(departureTime)
+  function chooseDate(next: Date | undefined) {
+    setDate(next)
+    if (next) { const allowed=bookableTimes(next, program.departureTimes, lead); if (!allowed.includes(departureTime)) setDepartureTime(allowed.length === 1 ? allowed[0] : '') }
+  }
+  const count = counts.adults + counts.children + counts.infants
+  const selection = useMemo(() => ({ programId: program.id, excursionDate, departureTime, ...counts, hotelName: customer.hotel.trim() }), [program.id, excursionDate, departureTime, counts, customer.hotel])
+  const fingerprint = JSON.stringify(selection)
+  const currentQuote = quote?.fingerprint === fingerprint ? quote.data : null
+  const source = programs.find((item) => item.id === program.slug)
+  const validTerms = Boolean(program.termsVersion && program.cancellationTerms)
+
+  useEffect(() => {
+    if (!eligibleDate || !eligibleTime || !selection.hotelName) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      bookingRequest<BookingQuote>('quote', { method: 'POST', signal: controller.signal, body: JSON.stringify(selection) })
+        .then((data) => { if (data.termsVersion && data.termsVersion !== program.termsVersion) throw new Error(en ? 'The booking terms changed. Please reload before paying.' : 'A foglalási feltételek változtak. Fizetés előtt frissítsd az oldalt.'); setQuote({ fingerprint, data }); setQuoteError('') })
+        .catch((cause: unknown) => { if (!controller.signal.aborted) { setQuote(null); setQuoteError(cause instanceof Error ? cause.message : 'Az ár nem számítható ki.') } })
+    }, 200)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [selection, fingerprint, eligibleDate, eligibleTime, program.termsVersion, en])
+
+  async function checkout(event: FormEvent) {
+    event.preventDefault()
+    if (submitLock.current || !currentQuote || !eligibleDate || !eligibleTime || !validTerms || !termsAccepted) return
+    submitLock.current = true; setSubmitting(true); setError('')
+    const body = { ...selection, customer, termsAccepted, termsVersion: program.termsVersion, expectedTotalCents: currentQuote.totalCents }
+    try {
+      const hash = await requestFingerprint(body)
+      let attempt = readPendingBooking()
+      if (attempt && attempt.fingerprint !== hash) throw new Error(en ? 'A previous payment attempt is still open. Open its status before starting another booking.' : 'Egy korábbi fizetési próbálkozás még nyitva van. Új foglalás előtt nyisd meg az állapotát.')
+      attempt ??= { idempotencyKey: crypto.randomUUID(), statusToken: randomStatusToken(), fingerprint: hash }
+      savePendingBooking(attempt); setPending(attempt)
+      const result = await bookingRequest<{ bookingId: string; checkoutUrl: string }>('checkout', { method: 'POST', body: JSON.stringify({ ...body, idempotencyKey: attempt.idempotencyKey, statusToken: attempt.statusToken }) })
+      const saved = { ...attempt, bookingId: result.bookingId }
+      savePendingBooking(saved); setPending(saved)
+      if (!isWhopCheckoutUrl(result.checkoutUrl)) throw new Error(en ? 'The payment link could not be verified. Please check your booking status.' : 'A fizetési link nem ellenőrizhető. Kérjük, nyisd meg a foglalás állapotát.')
+      window.location.assign(result.checkoutUrl)
+    } catch (cause) {
+      if (cause instanceof BookingRequestError && (cause.code.startsWith('INVALID_') || ['TERMS_REQUIRED', 'TERMS_CHANGED', 'PRICE_CHANGED', 'RATE_UNAVAILABLE', 'DATE_UNAVAILABLE', 'RATE_LIMIT', 'PROGRAM_UNAVAILABLE'].includes(cause.code))) { clearPendingBooking(); setPending(null) }
+      setError(cause instanceof Error ? cause.message : 'A fizetés nem indítható.'); setSubmitting(false); submitLock.current = false
+    }
+  }
+
+  return <form onSubmit={checkout} className="grid items-start gap-6 lg:grid-cols-[1fr_360px]">
+    <div className="space-y-5">
+      {pending && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><p className="font-bold">{en ? 'You have a payment attempt in progress' : 'Van egy folyamatban lévő fizetési próbálkozásod'}</p><p className="mt-1">{en ? 'Check its status before starting a new payment.' : 'Új fizetés előtt ellenőrizd az állapotát, hogy ne foglalj kétszer.'}</p><Link to="/foglalas/allapot" className="mt-2 inline-block font-bold underline">{en ? 'View payment status' : 'Fizetés állapotának megnyitása'}</Link></div>}
+      <section className="rounded-3xl border bg-white p-5 shadow-sm sm:p-7">
+        <Step number="1" title={en ? 'Departure and guests' : 'Indulás és résztvevők'} />
+        <h3 className="mt-5 text-xl font-bold text-slate-900">{program.name}</h3>
+        <div className="mt-5 grid items-start gap-5 sm:grid-cols-[auto_1fr]">
+          <div><p className="mb-2 text-sm font-semibold text-slate-700">{en ? 'Excursion date' : 'Program napja'}</p><BookingCalendar selected={date} onSelect={chooseDate} weekdays={program.operatingWeekdays} canSelect={(d) => bookableTimes(d, program.departureTimes, lead).length > 0} disabled={submitting} /></div>
+          <div><p className="text-sm leading-6 text-slate-600">{en ? 'Only the operating days of this excursion can be selected.' : 'Csak a program indulási napjai választhatók ki.'}</p><Field label={en ? 'Departure (Egypt local time)' : 'Indulás (egyiptomi helyi idő)'}><select required value={departureTime} onChange={(event) => setDepartureTime(event.target.value)} className={inputClass} disabled={submitting}><option value="">{en ? 'Choose a time' : 'Válassz időpontot'}</option>{availableTimes.map((time) => <option key={time} value={time}>{time}</option>)}</select></Field><p className="mt-3 text-xs leading-5 text-slate-500">{en ? 'The programme start shown is approximate. We confirm your exact hotel pick-up time separately.' : 'A megadott programkezdés tájékoztató jellegű. A pontos szállodai felvételi időt külön küldjük.'}</p></div>
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3"><Counter label={en ? 'Adults' : 'Felnőttek'} price={program.adultPriceCents} value={counts.adults} min={1} disabled={submitting} setValue={(value) => setCounts({ ...counts, adults: value })} />{program.childPriceCents !== null && <Counter label={program.childLabel || (en ? 'Children' : 'Gyermekek')} price={program.childPriceCents} value={counts.children} min={0} disabled={submitting} setValue={(value) => setCounts({ ...counts, children: value })} />}{program.infantPriceCents !== null && <Counter label={program.infantLabel || (en ? 'Infants' : 'Kisgyermekek')} price={program.infantPriceCents} value={counts.infants} min={0} disabled={submitting} setValue={(value) => setCounts({ ...counts, infants: value })} />}</div>
+        {(program.childPriceCents === null || program.infantPriceCents === null) && <p className="mt-3 text-xs leading-5 text-slate-500">{en ? 'Only the passenger categories shown can be booked online. Do not register a child in a different category.' : 'Online csak a megjelenített résztvevőkategóriák foglalhatók. Gyermeket ne jelölj másik kategóriába.'}</p>}
+        {source?.guideInfo && <p className="mt-4 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">{source.guideInfo}</p>}
+      </section>
+      <section className="rounded-3xl border bg-white p-5 shadow-sm sm:p-7"><Step number="2" title={en ? 'Hotel pick-up and contact' : 'Szállodai transzfer és elérhetőség'} /><div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field label={en ? 'Hotel name' : 'Szálloda neve'}><input required autoComplete="organization" maxLength={160} value={customer.hotel} onChange={(event) => setCustomer({ ...customer, hotel: event.target.value })} className={inputClass} disabled={submitting} /></Field>
+        <Field label={en ? 'Room number (optional)' : 'Szobaszám (nem kötelező)'}><input maxLength={40} value={customer.room} onChange={(event) => setCustomer({ ...customer, room: event.target.value })} className={inputClass} disabled={submitting} /></Field>
+        <Field label={en ? 'Lead guest name' : 'Kapcsolattartó teljes neve'}><input required autoComplete="name" minLength={2} maxLength={120} value={customer.name} onChange={(event) => setCustomer({ ...customer, name: event.target.value })} className={inputClass} disabled={submitting} /></Field>
+        <Field label={en ? 'Email' : 'E-mail-cím'}><input required type="email" autoComplete="email" maxLength={254} value={customer.email} onChange={(event) => setCustomer({ ...customer, email: event.target.value })} className={inputClass} disabled={submitting} /></Field>
+        <Field label={en ? 'WhatsApp number' : 'WhatsApp-szám'}><input required type="tel" autoComplete="tel" placeholder={en ? "+36…" : "06 30… vagy +36…"} minLength={8} maxLength={30} value={customer.phone} onChange={(event) => setCustomer({ ...customer, phone: event.target.value })} className={inputClass} disabled={submitting} /></Field>
+      </div><p className="mt-4 text-sm leading-6 text-slate-500">{en ? 'We send the exact pick-up time by WhatsApp the evening before (20:00–22:00 Egypt time). Your contact details are used for this booking, not a newsletter subscription.' : 'A pontos transzferidőt WhatsAppon küldjük a program előtti este 20:00–22:00 között, egyiptomi idő szerint. Az elérhetőségeidet a foglaláshoz használjuk, hírlevélre nem iratkozol fel.'}</p></section>
+      <section className="rounded-3xl border bg-white p-5 shadow-sm sm:p-7"><Step number="3" title={en ? 'Review and pay' : 'Ellenőrzés és fizetés'} />{validTerms ? <><div className="mt-4 whitespace-pre-line rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">{program.cancellationTerms}</div><label className="mt-4 flex cursor-pointer items-start gap-3 text-sm leading-6 text-slate-700"><input type="checkbox" required checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} disabled={submitting} className="mt-1 h-4 w-4 accent-sky-600" /><span>{en ? 'I have checked the date, passenger categories and total, and accept the booking and cancellation terms shown above.' : 'Ellenőriztem az időpontot, a résztvevőkategóriákat és a végösszeget, és elfogadom a fenti foglalási és lemondási feltételeket.'}</span></label></> : <p className="mt-4 text-sm text-amber-800">{en ? 'The booking terms for this excursion are not available yet. Payment cannot be started.' : 'A program foglalási feltételei még nem érhetők el, ezért fizetés nem indítható.'}</p>}</section>
+    </div>
+    <aside className="rounded-3xl border bg-white p-5 shadow-sm lg:sticky lg:top-24 sm:p-6">
+      {source && <img src={source.image} alt="" className="mb-5 aspect-[16/9] w-full rounded-2xl object-cover" />}
+      <h2 className="text-lg font-black text-slate-900">{en ? 'Booking summary' : 'Foglalásod összesítése'}</h2><p className="mt-3 font-bold text-sky-800">{program.name}</p>
+      {eligibleDate && eligibleTime && <p className="mt-3 flex items-start gap-2 text-sm text-slate-600"><CalendarDays size={17} className="mt-0.5 shrink-0" />{excursionDate} · {departureTime} ({en ? 'Egypt' : 'Egyiptom'})</p>}
+      <p className="mt-3 text-sm text-slate-600">{count} {en ? 'guests' : 'résztvevő'}</p>
+      <div className="my-5 border-t pt-4">{currentQuote ? <>{currentQuote.transferPending && <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{en ? 'Hotel transfer is not included in this payment. If a surcharge applies, we will confirm it separately by WhatsApp; no automatic charge.' : 'A transzfer még egyeztetendő. Az esetleges felárat WhatsAppon jelezzük; a kártyát utólag nem terheljük automatikusan.'}</p>}<div className="space-y-2 text-sm text-slate-600">{currentQuote.lineItems?.map((item, index) => <div key={index} className="flex justify-between gap-3"><span>{item.label}</span><span className="whitespace-nowrap font-semibold">{eur(item.amountCents, language)}</span></div>)}</div><div className="mt-4 flex items-end justify-between gap-3"><span className="font-bold">{en ? 'Total' : 'Összesen'}</span><strong className="text-3xl font-black text-slate-900">{eur(currentQuote.totalCents, language)}</strong></div><p className="mt-2 text-xs text-slate-500">{en ? 'One-time full payment. No subscription.' : 'Egyszeri teljes fizetés. Nem előfizetés.'}</p></> : <p className="text-sm text-slate-500" role="status">{eligibleDate && eligibleTime && selection.hotelName ? (en ? 'Calculating the confirmed total…' : 'A pontos végösszeg számítása…') : (en ? 'Choose a departure and enter your hotel to see the total.' : 'A végösszeghez válassz indulást és írd be a szállodát.')}</p>}</div>
+      {(error || quoteError) && <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">{error || quoteError}</div>}
+      <button type="submit" disabled={submitting || !currentQuote || !eligibleDate || !eligibleTime || !termsAccepted || !validTerms} className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-3 text-base font-bold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">{submitting ? <Loader2 size={20} className="animate-spin" /> : <CreditCard size={20} />}{en ? 'Pay and book' : 'Fizetés és foglalás'}</button>
+      <div className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-600" /><p>{en ? 'Payment takes place on Whop’s secure checkout. Your booking is confirmed only after verified payment. We do not store card details.' : 'A fizetés a Whop biztonságos fizetőoldalán történik. A foglalás az ellenőrzött sikeres fizetés után válik véglegessé. Bankkártyaadatokat nem tárolunk.'}</p></div>
+    </aside>
+  </form>
+}
+function Step({ number, title }: { number: string; title: string }) { return <h2 className="flex items-center gap-3 text-lg font-bold text-slate-900"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-black text-sky-800">{number}</span>{title}</h2> }
+function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="mt-4 block text-sm font-semibold text-slate-700">{label}{children}</label> }
+function Counter({ label, price, value, min, disabled, setValue }: { label: string; price: number; value: number; min: number; disabled: boolean; setValue: (value: number) => void }) { const { language } = useLanguage(); return <label className="block text-sm font-semibold text-slate-700">{label}<span className="mt-1 block text-xs font-normal text-slate-500">{eur(price, language)} / {language === 'en' ? 'person' : 'fő'}</span><input className={inputClass} type="number" min={min} max={10000} step={1} required value={value} disabled={disabled} onChange={(event) => setValue(Math.max(min, Math.min(10000, Number(event.target.value) || min)))} /></label> }
+function Notice({ children }: { children: ReactNode }) { return <div role="alert" className="rounded-3xl border border-amber-200 bg-white p-7 text-slate-700"><Check className="mb-3 text-amber-600" /><p>{children}</p></div> }

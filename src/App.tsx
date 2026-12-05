@@ -1,3 +1,6 @@
+import BookingPage from '@/pages/BookingPage';
+import BookingStatusPage from '@/pages/BookingStatusPage';
+import BookingAdmin from '@/pages/BookingAdmin';
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import Navigation from '@/sections/Navigation';
@@ -54,6 +57,9 @@ export function AppRoutes() {
         <Route path="/program/:programId" element={<ProgramPage />} />
         <Route path="/vendegeink-fotoi" element={<GuestPhotos />} />
         <Route path="/aszf" element={<Terms />} />
+        <Route path="/foglalas/allapot" element={<BookingStatusPage />} />
+        <Route path="/foglalas/:programId?" element={<BookingPage />} />
+        <Route path="/admin/foglalasok" element={<BookingAdmin />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<NotFound />} />
       </Routes>

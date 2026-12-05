@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { bookingRequest } from '@/lib/bookingClient';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, MessageCircle, CreditCard, Ban, Clock, Calendar, Bus, AlertTriangle, Languages, Sparkles, Info } from 'lucide-react';
 import type { Program } from '@/data/programs';
@@ -11,6 +13,16 @@ interface ProgramDetailsProps {
 
 export default function ProgramDetails({ program }: ProgramDetailsProps) {
   const { language } = useLanguage();
+  const [cardSlugs,setCardSlugs]=useState<string[]>([]);
+  const programId=program?.id;
+  useEffect(() => {
+    if (!programId) return;
+    const controller=new AbortController();
+    bookingRequest<{enabled:boolean;programs:{slug:string}[]}>('catalog',{signal:controller.signal})
+      .then(data=>{if (!controller.signal.aborted) setCardSlugs(data.enabled ? data.programs.map(p=>p.slug) : [])})
+      .catch(()=>{});
+    return ()=>controller.abort();
+  },[programId]);
   if (!program) return null;
 
   const shown = localizeProgram(program, language);
@@ -89,7 +101,7 @@ export default function ProgramDetails({ program }: ProgramDetailsProps) {
                 ? BOOKING_COPY[language].advanceProgram
                 : program.bookingOnRequest
                   ? (en ? 'Message us on WhatsApp to confirm availability and booking details.' : 'A szabad helyekről és a foglalásról érdeklődj WhatsAppon.')
-                  : (en ? 'Simple booking on WhatsApp – we organise the rest.' : 'Nem kell előre fizetni – csak gyere és élvezd az utat.')}
+                  : (en ? 'Simple booking on WhatsApp – we organise the rest.' : 'WhatsAppos készpénzes foglalásnál nem kell előre fizetni.')}
             </p>
           </div>
 
@@ -111,8 +123,8 @@ export default function ProgramDetails({ program }: ProgramDetailsProps) {
                   <Ban size={16} className="text-[#ef4444]" />
                 </div>
                 <div>
-                  <p className="text-[#1e293b] font-semibold text-sm">{en ? 'Easy booking' : 'Nincs előrefizetés'}</p>
-                  <p className="text-[#64748b] text-xs">{en ? 'Contact us on WhatsApp to reserve your place' : 'Nem kell előre fizetni'}</p>
+                  <p className="text-[#1e293b] font-semibold text-sm">{en ? 'Easy booking' : 'Készpénznél nincs előrefizetés'}</p>
+                  <p className="text-[#64748b] text-xs">{en ? 'Contact us on WhatsApp to reserve your place' : 'Készpénznél nem kell előre fizetni'}</p>
                 </div>
               </div>
               <div className="h-px bg-[#f1f5f9]" />
@@ -311,6 +323,7 @@ export default function ProgramDetails({ program }: ProgramDetailsProps) {
 
           }
 
+          {cardSlugs.includes(program.id) && <Link reloadDocument to={`/foglalas/${program.id}`} className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl bg-sky-700 py-4 font-bold text-white"><CreditCard size={22} /> {en ? 'Book and pay by card' : 'Foglalás és kártyás fizetés'}</Link>}
           {/* WhatsApp CTA */}
           <a
             href={whatsappLink}

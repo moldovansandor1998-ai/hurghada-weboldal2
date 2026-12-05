@@ -1,0 +1,98 @@
+import { createHmac } from "node:crypto";
+import { hash } from "./booking-core.js";
+import { db, rpc, exception, oneOrder } from "./booking-runtime.js";
+const tokenFor = id => {
+  const secret = process.env.BOOKING_RECEIPT_TOKEN_SECRET;
+  if (!secret || secret.length < 32)
+    throw new Error("Receipt token secret missing");
+  return createHmac("sha256", secret)
+    .update(`booking-receipt:v1:${id}`)
+    .digest("hex");
+};
+export async function enqueueConfirmation(order) {
+  if (order.booking_status !== "confirmed" || order.payment_status !== "paid")
+    return;
+  const token = tokenFor(order.id);
+  await rpc("booking_enqueue_confirmation", {
+    p_order_id: order.id,
+    p_token_hash: hash(token),
+    p_origin: process.env.BOOKING_SITE_ORIGIN,
+  });
+}
+export function receiptPayload(snapshot, token) {
+  const date = new Intl.DateTimeFormat("hu-HU", {
+    timeZone: "Africa/Cairo",
+    dateStyle: "long",
+    timeStyle: "short",
+  }).format(new Date(snapshot.starts_at));
+  const link = `${snapshot.origin}/foglalas/allapot#booking=${snapshot.order_id}&token=${token}`;
+  return {
+    from: "Hurghada Programok <uzenet@hurghadaprogramok.hu>",
+    to: [snapshot.email],
+    subject: `Sikeres foglalás – ${snapshot.booking_code}`,
+    text: `Kedves ${snapshot.name}!\n\nA kártyás fizetésed sikeres, a foglalásod visszaigazolva.\n\nFoglalási azonosító: ${snapshot.booking_code}\nProgram: ${snapshot.program_name}\nIdőpont: ${date} (egyiptomi helyi idő)\nRésztvevők: ${snapshot.adults} felnőtt, ${snapshot.children} gyermek, ${snapshot.infants} csecsemő\nProgram és transzfer összege: ${(snapshot.total_cents / 100).toFixed(2)} EUR\nSzálloda: ${snapshot.hotel}\n\nA pontos transzferidőt a program előtti este 20:00 és 22:00 között küldjük WhatsAppon, egyiptomi helyi idő szerint. Ha a transzfer külön egyeztetést igényel, WhatsAppon keresünk.\n\nFoglalás megtekintése és időpont-módosítás:\n${link}\n\nA link személyes hozzáférést biztosít a foglalásodhoz; ne oszd meg. Az időpont a program kezdete előtt legalább 24 órával módosítható.\n\nAz elfogadott feltételek (${snapshot.terms_version}):\n${snapshot.cancellation_terms}\n\nHurghada Programok`,
+  };
+}
+export async function deliverConfirmation(orderId) {
+  if (!process.env.RESEND_API_KEY) {
+    await exception(orderId, "CONFIRMATION_EMAIL_NOT_CONFIGURED");
+    return;
+  }
+  const job = await rpc("booking_claim_email", { p_order_id: orderId });
+  if (!job) return;
+  try {
+    const order = await oneOrder(orderId);
+    if (
+      !order ||
+      order.booking_status !== "confirmed" ||
+      order.payment_status !== "paid"
+    ) {
+      await db(`booking_email_outbox?order_id=eq.${orderId}`, {
+        method: "PATCH",
+        body: { state: "needs_review", lease_until: null },
+      });
+      await exception(orderId, "RECEIPT_SUPPRESSED_STATE_CHANGED");
+      return;
+    }
+    const token = tokenFor(orderId);
+    if (hash(token) !== job.token_hash)
+      throw new Error("Receipt token secret changed");
+    // Freeze the provider payload before HTTP so code changes cannot alter retries.
+    const payload = await rpc("booking_freeze_email_payload", {
+      p_order_id: orderId,
+      p_payload: receiptPayload(job.snapshot, "__BOOKING_ACCESS_TOKEN__"),
+    });
+    payload.text = payload.text.replaceAll(
+      `#booking=${orderId}&token=__BOOKING_ACCESS_TOKEN__`,
+      `#booking=${orderId}&token=${token}`
+    );
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": `booking-confirmation:${orderId}:v1`,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error("Email delivery failed");
+    const result = await response.json();
+    if (!result.id) throw new Error("Missing email id");
+    await db(`booking_email_outbox?order_id=eq.${orderId}`, {
+      method: "PATCH",
+      body: {
+        state: "sent",
+        provider_id: result.id,
+        sent_at: new Date().toISOString(),
+        lease_until: null,
+      },
+    });
+  } catch {
+    await db(`booking_email_outbox?order_id=eq.${orderId}`, {
+      method: "PATCH",
+      body: { state: "pending", lease_until: null },
+    });
+    await exception(orderId, "CONFIRMATION_EMAIL_RETRY_REQUIRED");
+  }
+}
