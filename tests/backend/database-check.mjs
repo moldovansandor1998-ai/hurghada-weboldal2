@@ -33,6 +33,9 @@ await db.exec(await readFile(new URL(
 await db.exec(await readFile(new URL(
   "../../supabase/migrations/20261207141000_booking_reminder_digest.sql", import.meta.url
 ), "utf8"));
+await db.exec(await readFile(new URL(
+  "../../supabase/migrations/20261207141500_booking_late_reminders.sql", import.meta.url
+), "utf8"));
 const query = (sql, p = []) => db.query(sql, p);
 const program = (
   await query(
@@ -373,4 +376,30 @@ await query("update booking_reminder_digests set sent_at=now(),provider_id='fixt
 assert.ok((await getReminder(reminderTarget)).sent_at);
 await query("reset role");
 console.log("PASS: Cairo next-day reminder, skipped completed program, no empty mail, daily deduplication, and private data access");
+const late = async at => (await query("select booking_get_late_reminders($1) as r",[at])).rows[0].r;
+const lateDay = "2026-12-21";
+const before = "2026-12-20T06:59:00Z";
+const after = "2026-12-20T11:30:00Z";
+const pastMidnight = "2026-12-20T22:10:00Z";
+await query("update booking_orders set starts_at=$1,provider_paid_at=$2,basket_items='[]',fulfillment_checked_items='{}' where id=$3",
+  ["2026-12-21T06:00:00Z","2026-12-20T11:00:00Z",safariOrder.id]);
+assert.deepEqual(await late(before),[]);
+await query("set role anon");
+await assert.rejects(late(after),/permission denied/);
+await query("reset role");
+await query("set role service_role");
+const [lateJob] = await late(after);
+assert.equal(lateJob.order_id,safariOrder.id);
+assert.equal(lateJob.target_day,lateDay);
+assert.equal(lateJob.programs[0].time,"08:00");
+assert.equal(lateJob.same_day,false);
+assert.deepEqual((await late(pastMidnight))[0],lateJob,"frozen payload across midnight retries");
+await query("update booking_late_reminders set sent_at=now() where order_id=$1",[safariOrder.id]);
+assert.deepEqual(await late(after),[]);
+await query("reset role");
+await query("delete from booking_late_reminders where order_id=$1",[safariOrder.id]);
+await query("insert into booking_reminder_digests(target_day,programs,sent_at) values($1,$2::jsonb,now())",
+ [lateDay,JSON.stringify(lateJob.programs)]);
+assert.deepEqual(await late(after),[],"already in morning mail");
+console.log("PASS: late confirmation, frozen retry, paid booking deduplication, and morning suppression");
 await db.close();

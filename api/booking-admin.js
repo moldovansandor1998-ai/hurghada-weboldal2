@@ -1,4 +1,4 @@
-import { deliverBookingReminder } from "../server/booking-reminder.js";
+import { deliverBookingReminder, deliverLateBookingReminders } from "../server/booking-reminder.js";
 import { summarizeSiteAnalytics } from "../server/site-analytics.js";
 import { randomUUID, createHash, timingSafeEqual } from "node:crypto";
 import { processEvent } from "../server/booking-events.js";
@@ -148,10 +148,10 @@ async function checkoutSmoke() {
 }
 export default async function handler(req, res) {
   try {
-    if (req.query?.action === "booking-reminder") {
+    if (["booking-reminder","booking-late-reminder"].includes(req.query?.action)) {
       if (req.method !== "GET" || process.env.VERCEL_ENV !== "production" || !cronAuthorized(req))
         fail(404, "NOT_FOUND", "Az oldal nem található.");
-      return respond(res, 200, await deliverBookingReminder());
+      return respond(res, 200, await (req.query.action==="booking-reminder" ? deliverBookingReminder() : deliverLateBookingReminders()));
     }
     if (req.query?.action === "site-analytics-prune") {
       if (req.method !== "GET" || !cronAuthorized(req)) fail(404, "NOT_FOUND", "Az oldal nem található.");
