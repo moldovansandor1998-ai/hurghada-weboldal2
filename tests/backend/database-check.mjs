@@ -30,6 +30,9 @@ await db.exec(await readFile(new URL(
 await db.exec(await readFile(new URL(
   "../../supabase/migrations/20261207133800_booking_program_completion.sql", import.meta.url
 ), "utf8"));
+await db.exec(await readFile(new URL(
+  "../../supabase/migrations/20261207141000_booking_reminder_digest.sql", import.meta.url
+), "utf8"));
 const query = (sql, p = []) => db.query(sql, p);
 const program = (
   await query(
@@ -350,4 +353,24 @@ await query("reset role");
 assert.deepEqual((await query("select total_cents,payment_status,booking_status from booking_orders where id=$1",[safariOrder.id])).rows[0],
   {total_cents:36100,payment_status:"paid",booking_status:"confirmed"});
 console.log("PASS: per-item fulfillment, gift included, archive on last check, reopen, role isolation and payment unchanged");
+const reminderTarget = (await query("select ((now() at time zone 'Africa/Cairo')::date + 1)::text as d")).rows[0].d;
+const getReminder = async day => (await query("select booking_get_or_create_reminder($1) as r",[day])).rows[0].r;
+assert.equal(await getReminder(reminderTarget), null);
+await assert.rejects(getReminder("2000-01-01"), /CHANGE_NOT_ALLOWED/);
+await query(`update booking_orders set starts_at=($1::date::timestamp at time zone 'Africa/Cairo')+interval '7 hours',
+  fulfillment_checked_items='{0}', basket_items=jsonb_build_array(
+    jsonb_build_object('startsAt',($1::date::timestamp at time zone 'Africa/Cairo')+interval '7 hours','programName','Checked','adults',1,'children',0,'infants',0),
+    jsonb_build_object('startsAt',($1::date::timestamp at time zone 'Africa/Cairo')+interval '8 hours','programName','Tomorrow','adults',2,'children',1,'infants',0),
+    jsonb_build_object('startsAt',(($1::date+1)::timestamp at time zone 'Africa/Cairo')+interval '10 hours','programName','Later','adults',1,'children',0,'infants',0)
+  ) where id=$2`,[reminderTarget,safariOrder.id]);
+await query("set role authenticated");
+await assert.rejects(getReminder(reminderTarget),/permission denied/);
+await query("reset role");
+await query("set role service_role");
+const reminder=await getReminder(reminderTarget);
+assert.deepEqual(reminder,{programs:[{time:"08:00",program:"Tomorrow",people:3,booking:safariOrder.booking_code}],sent_at:null});
+await query("update booking_reminder_digests set sent_at=now(),provider_id='fixture' where target_day=$1",[reminderTarget]);
+assert.ok((await getReminder(reminderTarget)).sent_at);
+await query("reset role");
+console.log("PASS: Cairo next-day reminder, skipped completed program, no empty mail, daily deduplication, and private data access");
 await db.close();

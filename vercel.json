@@ -67,7 +67,7 @@
       ]
     }
   ],
-  "crons": [{"path": "/api/booking-admin?action=maintenance", "schedule": "*/5 * * * *"}, {"path": "/api/booking-admin?action=site-analytics-prune", "schedule": "42 2 * * *"}],
+  "crons": [{"path": "/api/booking-admin?action=maintenance", "schedule": "*/5 * * * *"}, {"path": "/api/booking-admin?action=site-analytics-prune", "schedule": "42 2 * * *"}, {"path": "/api/booking-admin?action=booking-reminder", "schedule": "*/10 5,6 * * *"}],
   "cleanUrls": true,
   "trailingSlash": false
 }
