@@ -8,6 +8,7 @@ import {
   parseEuroCents as asCents,
   bookingWeekdays as weekdays,
   defaultOperatingWeekdays,
+  paidPartnerDraft,
 } from "@/lib/bookingAdmin";
 
 type Program = {
@@ -52,6 +53,8 @@ type Order = {
   created_at: string;
   checkout_expires_at: string | null;
   supplier_cost_cents: number | null;
+  fulfillment_checked_items?: number[];
+  fulfillment_completed_at?: string | null;
 };
 type Exception = {
   id: string;
@@ -63,6 +66,7 @@ type Exception = {
 type AdminData = {
   programs: Program[];
   orders: Order[];
+  archivedOrders: Order[];
   exceptions: Exception[];
 };
 const inputClass =
@@ -128,11 +132,11 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     </label>
   );
 }
-async function request<T>(body?: unknown): Promise<T> {
+async function request<T>(body?: unknown, query = ""): Promise<T> {
   const { data, error } = await supabase.auth.getSession();
   if (error || !data.session?.access_token)
     throw new Error("Az admin munkamenet lejárt. Jelentkezz be újra.");
-  const response = await fetch("/api/booking-admin", {
+  const response = await fetch("/api/booking-admin" + query, {
     method: body ? "POST" : "GET",
     signal: AbortSignal.timeout(30000),
     headers: {
@@ -157,9 +161,24 @@ async function request<T>(body?: unknown): Promise<T> {
 
 export default function BookingAdmin() {
   const [view,setView]=useState<"bookings"|"settings">("bookings");
-  const [listFilter,setListFilter]=useState<"confirmed"|"all">("confirmed");
+  const [listFilter,setListFilter]=useState<"confirmed"|"all"|"completed">("confirmed");
   const [search,setSearch]=useState("");
+  const [partnerDraft, setPartnerDraft] = useState<{key:string; value:string} | null>(null);
+  const [partnerCopyStatus, setPartnerCopyStatus] = useState("");
+  const partnerText = useRef<HTMLTextAreaElement>(null);
+  const copyPartnerDraft = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setPartnerCopyStatus("Partnerüzenet másolva.");
+    } catch {
+      partnerText.current?.focus();
+      partnerText.current?.select();
+      setPartnerCopyStatus("A szöveg kijelölve. A telefonod másolás gombjával másolhatod.");
+    }
+  };
   const [data, setData] = useState<AdminData | null>(null);
+  const [archiveMore, setArchiveMore] = useState(false);
+  const [archiveLoading, setArchiveLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -179,12 +198,13 @@ export default function BookingAdmin() {
     try {
       const result = await request<AdminData>();
       if (
-        ![result.programs, result.orders, result.exceptions].every(
+        ![result.programs, result.orders, result.exceptions, result.archivedOrders].every(
           Array.isArray
         )
       )
         throw new Error("Hiányos válasz érkezett a foglalási szervertől.");
-      setData(result);
+      setArchiveMore(result.archivedOrders.length > 100);
+      setData({ ...result, archivedOrders: result.archivedOrders.slice(0, 100) });
       if (!initialized.current) {
         const saved = result.programs.find(
           item => item.slug === sitePrograms[0].id
@@ -222,6 +242,26 @@ export default function BookingAdmin() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
+  const loadMoreArchived = async () => {
+    if (!data || archiveLoading || lock.current) return;
+    lock.current = true;
+    setArchiveLoading(true);
+    setError("");
+    try {
+      const more = await request<Order[]>(undefined, `?action=fulfillment-archive&offset=${data.archivedOrders.length}`);
+      setArchiveMore(more.length > 100);
+      setData(current => current && ({
+        ...current, archivedOrders: [...new Map(
+          [...current.archivedOrders, ...more.slice(0, 100)].map(order => [order.id, order])
+        ).values()],
+      }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Nem sikerült betölteni a lezárt foglalásokat.");
+    } finally {
+      setArchiveLoading(false);
+      lock.current = false;
+    }
+  };
   const chooseProgram = (slug: string) => {
     setSelectedSlug(slug);
     const next =
@@ -384,26 +424,67 @@ export default function BookingAdmin() {
       </div>
       {data && view==="bookings" && <section className="rounded-3xl bg-white p-5 shadow-sm sm:p-7" aria-label="Foglaláslista">
         <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-xl font-bold">Foglaláslista</h3>
-          <select aria-label="Foglalás állapota" value={listFilter} onChange={e=>setListFilter(e.target.value==="all"?"all":"confirmed")} className="rounded-xl border px-3 py-2 text-sm"><option value="confirmed">Visszaigazolt foglalások</option><option value="all">Minden fizetési állapot</option></select></div>
+          <select aria-label="Foglalás állapota" value={listFilter} onChange={e=>setListFilter(e.target.value==="completed"?"completed":e.target.value==="all"?"all":"confirmed")} className="rounded-xl border px-3 py-2 text-sm"><option value="confirmed">Visszaigazolt foglalások</option><option value="completed">Lezárt foglalások</option><option value="all">Nyitott · minden fizetési állapot</option></select></div>
         <input aria-label="Foglalások keresése" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Keresés: foglalási szám, név, hotel…" className={inputClass+" mt-4"} />
         <div className="mt-4 space-y-3">{(()=>{
-          const matches=data.orders.filter(o=>(listFilter==="all"||(o.booking_status==="confirmed"&&o.payment_status==="paid"))&&[o.booking_code,o.program_name,o.customer?.name,o.customer?.hotel].some(v=>v?.toLowerCase().includes(search.trim().toLowerCase()))).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at))
+          const isArchive = listFilter === "completed";
+          const matches = (isArchive ? data.archivedOrders : data.orders).filter(o =>
+            (listFilter !== "confirmed" || (o.booking_status==="confirmed" && o.payment_status==="paid")) &&
+            [o.booking_code,o.program_name,o.customer?.name,o.customer?.hotel,o.customer?.phone]
+              .some(v=>v?.toLowerCase().includes(search.trim().toLowerCase()))
+          );
+          if (!isArchive) matches.sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
           if(!matches.length)return <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Nincs a szűrésnek megfelelő foglalás.</p>
           return matches.map(o=>{
             const name=o.customer?.name||"—";const room=o.customer?.roomPending?"WhatsAppon pótolandó":o.customer?.room||"—";
-            const phone=o.customer?.phone??""
-            const items=o.basket_items?.length?o.basket_items:[{programName:o.program_name,startsAt:o.starts_at,adults:o.adults,children:o.children,infants:o.infants}]
+            const phone=o.customer?.phone??"";
+            const items=o.basket_items?.length?o.basket_items:[{programName:o.program_name,startsAt:o.starts_at,adults:o.adults,children:o.children,infants:o.infants}];
+            const checked = o.fulfillment_checked_items ?? [];
+            const canComplete = o.booking_status === "confirmed" && o.payment_status === "paid";
             return <article key={o.id} className="rounded-2xl border border-slate-200 p-4">
               <div className="flex flex-wrap justify-between gap-2"><p><b>{o.booking_code}</b> · {name}</p><span className="rounded-lg bg-sky-50 px-2 py-1 text-sm font-semibold text-sky-900">{statusLabel(o.payment_status)} · {euro(o.total_cents)}</span></div>
-              <ul className="mt-3 space-y-1 text-sm text-slate-700">{items.map((t,i)=><li key={i}>{t.programName} · {cairoTime(t.startsAt, true)} · {t.adults+t.children+t.infants} fő</li>)}</ul>
+              {canComplete && <p className="mt-2 text-xs font-semibold text-slate-500">{checked.length}/{items.length} program lezárva</p>}
+              <ul className="mt-3 space-y-1 text-sm text-slate-700">{items.map((t,i)=>{
+                const done = checked.includes(i);
+                const details = <>{t.programName} · {cairoTime(t.startsAt, true)} · {t.adults+t.children+t.infants} fő</>;
+                const key = o.id+":"+i;
+                return <li key={i}>{canComplete ? <label className={`flex min-h-10 cursor-pointer items-start gap-2 rounded-lg px-1 py-2 ${done ? "bg-emerald-50 text-emerald-900" : ""}`}>
+                  <input type="checkbox" checked={done} disabled={busy || loading || archiveLoading} className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-700" onChange={event=>{
+                    const completed = event.currentTarget.checked;
+                    void perform({action:"setItemCompletion",orderId:o.id,index:i,completed},completed
+                      ? "Program lezárva. A teljes foglalás az utolsó pipa után átkerül a lezártakhoz."
+                      : "A program újra nyitott.");
+                  }} />
+                  <span>{details}</span>
+                </label> : details}
+                {canComplete && !isArchive && <div className="mb-2 ml-6">
+                  <button type="button" aria-expanded={partnerDraft?.key===key}
+                    className="rounded-lg px-2 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-50"
+                    onClick={()=>{setPartnerCopyStatus("");setPartnerDraft(current=>current?.key===key?null:{key,value:paidPartnerDraft(t,o.customer)});}}>
+                    Partnerüzenet
+                  </button>
+                  {partnerDraft?.key===key && <div className="mt-2 rounded-xl bg-slate-50 p-3">
+                    <p className="mb-2 text-xs text-slate-600">Másolás előtt írd be a partnerkódot, és pótold a hiányzó adatokat. A transzfer pontos idejét itt írhatod hozzá.</p>
+                    <textarea ref={partnerText} aria-label="Szerkeszthető partnerüzenet" rows={10}
+                      className={inputClass+" font-mono"} value={partnerDraft.value}
+                      onChange={e=>{setPartnerCopyStatus("");setPartnerDraft({key,value:e.target.value});}} />
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <button type="button" className={buttonClass} onClick={()=>void copyPartnerDraft(partnerDraft.value)}>Másolás</button>
+                      {partnerCopyStatus&&<span role="status" className="text-xs text-slate-700">{partnerCopyStatus}</span>}
+                    </div>
+                  </div>}
+                </div>}</li>;
+              })}</ul>
               <p className="mt-3 text-sm text-slate-700">{o.customer?.hotel||"—"} · Szoba: {room}</p>
               {o.customer?.bookingOffers?.airportTransfer&&<p className="mt-2 font-semibold text-sky-800">Ingyenes reptéri transzfer · járat egyeztetendő</p>}{!!o.customer?.bookingOffers?.discountCents&&<p className="mt-2 text-sm text-emerald-800">{o.customer?.bookingOffers?.offerCode==='super-safari-v1'?'Ajándék Super Safari':'Korábbi 3+1 kedvezmény'} · {o.customer?.bookingOffers?.eligiblePeople} fő</p>}
-              {o.transfer_zone==="needs_review"&&<p className="mt-2 font-semibold text-amber-800">Transzfer egyeztetendő</p>}
-              {pickupAfterDispatch(o)&&<p className="mt-2 font-semibold text-amber-800">Késői foglalás · transzferidő küldendő</p>}
-              {/^\+[1-9]\d{7,14}$/.test(phone)&&<a className="mt-3 inline-block rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800" href={`https://wa.me/${phone.slice(1)}?text=${encodeURIComponent("Szia! A(z) "+o.booking_code+" számú foglalással kapcsolatban írok.")}`} target="_blank" rel="noopener noreferrer">WhatsApp megnyitása</a>}
+              {!isArchive && o.transfer_zone==="needs_review"&&<p className="mt-2 font-semibold text-amber-800">Transzfer egyeztetendő</p>}
+              {!isArchive && pickupAfterDispatch(o)&&<p className="mt-2 font-semibold text-amber-800">Késői foglalás · transzferidő küldendő</p>}
+              <p className="mt-3 text-sm text-slate-700"><b>WhatsApp-szám:</b> <span dir="ltr">{phone||"—"}</span></p>
+              {/^[+][1-9]\d{7,14}$/.test(phone)&&<a className="mt-3 inline-block rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800" href={`https://wa.me/${phone.slice(1)}?text=${encodeURIComponent("Szia! A(z) "+o.booking_code+" számú foglalással kapcsolatban írok.")}`} target="_blank" rel="noopener noreferrer">WhatsApp megnyitása</a>}
             </article>
           })
         })()}</div>
+        {listFilter==="completed" && archiveMore && <button type="button" onClick={()=>void loadMoreArchived()} disabled={archiveLoading||busy||loading} className={buttonClass+" mt-4"}>{archiveLoading?"Betöltés…":"További lezárt foglalások"}</button>}
       </section>}
       {data && view==="settings" && (
         <>
@@ -732,7 +813,7 @@ export default function BookingAdmin() {
                     <p className="font-semibold">{item.reason}</p>
                     <p className="mt-1 break-all text-amber-900">
                       Rendelés:{" "}
-                      {data.orders.find(order => order.id === item.order_id)
+                      {[...data.orders,...data.archivedOrders].find(order => order.id === item.order_id)
                         ?.booking_code ?? item.order_id}{" "}
                       · {cairoTime(item.created_at)}
                     </p>
@@ -743,7 +824,7 @@ export default function BookingAdmin() {
           </div>
           <div className="rounded-3xl bg-white p-5 shadow-sm sm:p-6">
             <h3 className="text-lg font-bold text-slate-900">
-              Kártyás rendelések ({data.orders.length})
+              Kártyás rendelések ({data.orders.length + data.archivedOrders.length})
             </h3>
             <p className="mt-2 text-sm text-slate-600">
               A legutóbbi legfeljebb 200 rendelés. Az állapotok a szervertől
@@ -752,12 +833,12 @@ export default function BookingAdmin() {
               automatikusan Whop-díjat.
             </p>
             <div className="mt-5 space-y-4">
-              {data.orders.length === 0 && (
+              {data.orders.length + data.archivedOrders.length === 0 && (
                 <p className="text-sm text-slate-500">
                   Még nincs kártyás rendelés a betöltött adatokban.
                 </p>
               )}
-              {data.orders.map(order => (
+              {[...data.orders,...data.archivedOrders].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,200).map(order => (
                 <article
                   key={order.id}
                   className="rounded-2xl border border-slate-200 p-4"

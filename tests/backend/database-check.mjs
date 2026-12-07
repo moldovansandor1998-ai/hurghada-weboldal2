@@ -27,6 +27,9 @@ await db.exec(await readFile(new URL(
 await db.exec(await readFile(new URL(
   "../../supabase/migrations/20261205121500_super_safari_offer.sql", import.meta.url
 ), "utf8"));
+await db.exec(await readFile(new URL(
+  "../../supabase/migrations/20261207133800_booking_program_completion.sql", import.meta.url
+), "utf8"));
 const query = (sql, p = []) => db.query(sql, p);
 const program = (
   await query(
@@ -323,4 +326,28 @@ await assert.rejects(query("select booking_basket_offer_v2('[]')"),/permission d
 await assert.rejects(query("select booking_reserve_v2('{}','a','b','c')"),/permission denied/);
 await query("reset role");
 console.log("PASS: Super Safari preview parity scenarios, overlapping fare categories, distinct paid programs, repeated Safari dates, coupon and versioned rollout");
+const mark = async (id, index, completed) => (await query(
+  "select * from booking_set_item_completion($1,$2,$3)", [id,index,completed]
+)).rows[0];
+await assert.rejects(mark(safariOrder.id,0,true),/CHANGE_NOT_ALLOWED/);
+await query("update booking_orders set booking_status='confirmed',payment_status='paid' where id=$1",[safariOrder.id]);
+await query("set role authenticated");
+await assert.rejects(mark(safariOrder.id,0,true),/permission denied/);
+await query("reset role");
+await query("set role service_role");
+await assert.rejects(mark(safariOrder.id,4,true),/CHANGE_NOT_ALLOWED/);
+for (const [i,checked] of [[2,[2]],[0,[0,2]],[0,[0,2]],[1,[0,1,2]]]) {
+  const state=await mark(safariOrder.id,i,true);
+  assert.deepEqual(state.fulfillment_checked_items,checked);
+  assert.equal(state.fulfillment_completed_at,null);
+}
+const archived=await mark(safariOrder.id,3,true);
+assert.deepEqual(archived.fulfillment_checked_items,[0,1,2,3]);
+assert.ok(archived.fulfillment_completed_at);
+assert.deepEqual(await mark(safariOrder.id,3,true),archived);
+assert.deepEqual(await mark(safariOrder.id,0,false),{fulfillment_checked_items:[1,2,3],fulfillment_completed_at:null});
+await query("reset role");
+assert.deepEqual((await query("select total_cents,payment_status,booking_status from booking_orders where id=$1",[safariOrder.id])).rows[0],
+  {total_cents:36100,payment_status:"paid",booking_status:"confirmed"});
+console.log("PASS: per-item fulfillment, gift included, archive on last check, reopen, role isolation and payment unchanged");
 await db.close();

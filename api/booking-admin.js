@@ -193,14 +193,21 @@ export default async function handler(req, res) {
       return respond(res, 200, { checked, failed });
     }
     if (req.method === "GET") {
-      const [programs, orders, exceptions] = await Promise.all([
+      const columns = "id,booking_code,program_id,program_name,starts_at,adults,children,infants,transfer_zone,customer,basket_items,total_cents,booking_status,payment_status,created_at,provider_paid_at,checkout_expires_at,supplier_cost_cents,accounting_synced_at,fulfillment_checked_items,fulfillment_completed_at";
+      const archivePath = `booking_orders?select=${columns}&fulfillment_completed_at=not.is.null&order=fulfillment_completed_at.desc,id.desc`;
+      if (req.query?.action === "fulfillment-archive") {
+        const offset = Number(req.query.offset ?? 0);
+        if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000)
+          fail(400, "INVALID_INPUT", "Érvénytelen oldalszám.");
+        return respond(res, 200, await db(`${archivePath}&limit=101&offset=${offset}`));
+      }
+      const [programs, orders, exceptions, archivedOrders] = await Promise.all([
         db("booking_programs?order=name.asc"),
-        db(
-          "booking_orders?select=id,booking_code,program_id,program_name,starts_at,adults,children,infants,transfer_zone,customer,basket_items,total_cents,booking_status,payment_status,created_at,provider_paid_at,checkout_expires_at,supplier_cost_cents,accounting_synced_at&order=created_at.desc&limit=200"
-        ),
+        db(`booking_orders?select=${columns}&fulfillment_completed_at=is.null&order=created_at.desc,id.desc&limit=200`),
         db("booking_exceptions?order=created_at.desc&limit=200"),
+        db(`${archivePath}&limit=101`),
       ]);
-      return respond(res, 200, { programs, orders, exceptions });
+      return respond(res, 200, { programs, orders, exceptions, archivedOrders });
     }
     if (req.method !== "POST") fail(405, "METHOD_NOT_ALLOWED", "POST required");
     enforceOrigin(req);
@@ -216,6 +223,15 @@ export default async function handler(req, res) {
     }
     if (!uuid(req.body?.orderId))
       fail(400, "INVALID_INPUT", "Érvénytelen foglalás.");
+    if (req.body.action === "setItemCompletion") {
+      const { orderId, index, completed } = req.body;
+      if (!Number.isSafeInteger(index) || index < 0 || index > 10000 || typeof completed !== "boolean")
+        fail(400, "INVALID_INPUT", "Érvénytelen programjelölés.");
+      const [result] = await rpc("booking_set_item_completion", {
+        p_order_id: orderId, p_index: index, p_completed: completed,
+      });
+      return respond(res, 200, result);
+    }
     const order = await oneOrder(req.body.orderId);
     if (!order) fail(404, "NOT_FOUND", "A foglalás nem található.");
     if (req.body.action === "reconcile") {
