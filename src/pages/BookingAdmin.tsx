@@ -9,6 +9,7 @@ import {
   bookingWeekdays as weekdays,
   defaultOperatingWeekdays,
   paidPartnerDraft,
+  bookingWhatsAppLink,
 } from "@/lib/bookingAdmin";
 
 type Program = {
@@ -32,6 +33,7 @@ type Program = {
 type Order = {
   id: string;
   booking_code: string;
+  program_id?: string;
   program_name: string;
   starts_at: string;
   adults: number;
@@ -47,7 +49,7 @@ type Order = {
   total_cents: number;
   booking_status: string;
   transfer_zone?: string;
-  basket_items?: {programName:string;startsAt:string;adults:number;children:number;infants:number}[];
+  basket_items?: {programName:string;slug?:string;startsAt:string;adults:number;children:number;infants:number}[];
   provider_paid_at?: string;
   payment_status: string;
   created_at: string;
@@ -160,6 +162,7 @@ async function request<T>(body?: unknown, query = ""): Promise<T> {
 }
 
 export default function BookingAdmin() {
+  const android = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
   const [view,setView]=useState<"bookings"|"settings">("bookings");
   const [listFilter,setListFilter]=useState<"confirmed"|"all"|"completed">("confirmed");
   const [search,setSearch]=useState("");
@@ -438,7 +441,8 @@ export default function BookingAdmin() {
           return matches.map(o=>{
             const name=o.customer?.name||"—";const room=o.customer?.roomPending?"WhatsAppon pótolandó":o.customer?.room||"—";
             const phone=o.customer?.phone??"";
-            const items=o.basket_items?.length?o.basket_items:[{programName:o.program_name,startsAt:o.starts_at,adults:o.adults,children:o.children,infants:o.infants}];
+            const whatsappLink = bookingWhatsAppLink(phone, o.booking_code, android);
+            const items=o.basket_items?.length?o.basket_items:[{programName:o.program_name,slug:data.programs.find(p=>p.id===o.program_id)?.slug,startsAt:o.starts_at,adults:o.adults,children:o.children,infants:o.infants}];
             const checked = o.fulfillment_checked_items ?? [];
             const canComplete = o.booking_status === "confirmed" && o.payment_status === "paid";
             return <article key={o.id} className="rounded-2xl border border-slate-200 p-4">
@@ -464,7 +468,7 @@ export default function BookingAdmin() {
                     Partnerüzenet
                   </button>
                   {partnerDraft?.key===key && <div className="mt-2 rounded-xl bg-slate-50 p-3">
-                    <p className="mb-2 text-xs text-slate-600">Másolás előtt írd be a partnerkódot, és pótold a hiányzó adatokat. A transzfer pontos idejét itt írhatod hozzá.</p>
+                    <p className="mb-2 text-xs text-slate-600">Ha kell, másolás előtt hozzáírhatod a vendégneveket és a pontos transzferidőt.</p>
                     <textarea ref={partnerText} aria-label="Szerkeszthető partnerüzenet" rows={10}
                       className={inputClass+" font-mono"} value={partnerDraft.value}
                       onChange={e=>{setPartnerCopyStatus("");setPartnerDraft({key,value:e.target.value});}} />
@@ -480,7 +484,7 @@ export default function BookingAdmin() {
               {!isArchive && o.transfer_zone==="needs_review"&&<p className="mt-2 font-semibold text-amber-800">Transzfer egyeztetendő</p>}
               {!isArchive && pickupAfterDispatch(o)&&<p className="mt-2 font-semibold text-amber-800">Késői foglalás · transzferidő küldendő</p>}
               <p className="mt-3 text-sm text-slate-700"><b>WhatsApp-szám:</b> <span dir="ltr">{phone||"—"}</span></p>
-              {/^[+][1-9]\d{7,14}$/.test(phone)&&<a className="mt-3 inline-block rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800" href={`https://wa.me/${phone.slice(1)}?text=${encodeURIComponent("Szia! A(z) "+o.booking_code+" számú foglalással kapcsolatban írok.")}`} target="_blank" rel="noopener noreferrer">WhatsApp megnyitása</a>}
+              {whatsappLink && <a className="mt-3 inline-block rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800" href={whatsappLink} target={android?undefined:"_blank"} rel="noopener noreferrer">{android?"WhatsApp Business megnyitása":"WhatsApp megnyitása"}</a>}
             </article>
           })
         })()}</div>
