@@ -10,6 +10,7 @@ import {
   defaultOperatingWeekdays,
   paidPartnerDraft,
   bookingWhatsAppLink,
+  chronologicalBookingItems,
 } from "@/lib/bookingAdmin";
 
 type Program = {
@@ -448,7 +449,7 @@ export default function BookingAdmin() {
             return <article key={o.id} className="rounded-2xl border border-slate-200 p-4">
               <div className="flex flex-wrap justify-between gap-2"><p><b>{o.booking_code}</b> · {name}</p><span className="rounded-lg bg-sky-50 px-2 py-1 text-sm font-semibold text-sky-900">{statusLabel(o.payment_status)} · {euro(o.total_cents)}</span></div>
               {canComplete && <p className="mt-2 text-xs font-semibold text-slate-500">{checked.length}/{items.length} program lezárva</p>}
-              <ul className="mt-3 space-y-1 text-sm text-slate-700">{items.map((t,i)=>{
+              <ul className="mt-3 space-y-1 text-sm text-slate-700">{chronologicalBookingItems(items).map(({item:t,index:i})=>{
                 const done = checked.includes(i);
                 const details = <>{t.programName} · {cairoTime(t.startsAt, true)} · {t.adults+t.children+t.infants} fő</>;
                 const key = o.id+":"+i;
@@ -872,7 +873,7 @@ export default function BookingAdmin() {
                     </span>
                     {pickupAfterDispatch(order) && <span className="rounded bg-amber-100 px-2 py-1 text-amber-900">Késői foglalás · transzferidő küldendő</span>}
                   </div>
-                  {(order.basket_items?.length??0)>1 && <ul className="mt-3 space-y-1 text-sm">{order.basket_items?.map((trip,index)=><li key={index}>{trip.programName} · {cairoTime(trip.startsAt, true)} · {trip.adults+trip.children+trip.infants} fő</li>)}</ul>}
+                  {(order.basket_items?.length??0)>1 && <ul className="mt-3 space-y-1 text-sm">{chronologicalBookingItems(order.basket_items ?? []).map(({item:trip,index})=><li key={index}>{trip.programName} · {cairoTime(trip.startsAt, true)} · {trip.adults+trip.children+trip.infants} fő</li>)}</ul>}
                   <p className="mt-3 break-words text-sm text-slate-700">
                     {order.customer?.name} · {order.customer?.email} ·{" "}
                     {order.customer?.phone}

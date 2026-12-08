@@ -72,3 +72,50 @@ it("shows the WhatsApp number and separates a partially and fully completed book
     vi.unstubAllGlobals();
   }
 });
+
+it("sorts the four programs by departure without changing a row's stored basket index", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  document.body.append(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const item = (programName: string, startsAt: string, slug?: string) => ({programName, startsAt, slug, adults:1, children:0, infants:0});
+  const order = {
+    id:"sort-fixture", booking_code:"HP-SORT", booking_status:"confirmed", payment_status:"paid",
+    starts_at:"2026-12-08T06:00:00Z", total_cents:10000, customer:{name:"Fixture"},
+    basket_items:[
+      item("Dolphin House","2026-12-08T06:00:00Z"),
+      item("Orange Bay","2026-12-10T06:00:00Z"),
+      item("Kairó","2026-12-10T12:00:00Z"),
+      item("Super Safari","2026-12-09T12:00:00Z","super-safari"),
+    ],
+    fulfillment_checked_items:[1],
+  };
+  const fetchMock = vi.fn(async (_url:string, init?:RequestInit) => {
+    if(init?.method === "POST") {
+      const request = JSON.parse(String(init.body));
+      order.fulfillment_checked_items = [...order.fulfillment_checked_items, request.index];
+      return new Response("{}");
+    }
+    return new Response(JSON.stringify({programs:[], exceptions:[], orders:[order], archivedOrders:[]}));
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const tick = () => new Promise(resolve => setTimeout(resolve, 25));
+  try {
+    await act(async () => root.render(<BookingAdmin/>));
+    await act(tick);
+    const rows = () => Array.from(host.querySelectorAll("article li"));
+    expect(rows().map(row => row.querySelector("label span")?.textContent?.split(" · ")[0]))
+      .toEqual(["Dolphin House","Super Safari","Orange Bay","Kairó"]);
+    expect(rows().map(row => row.querySelector("input")?.checked)).toEqual([false,false,true,false]);
+    await act(async () => rows()[1].querySelector("button")!.click());
+    expect(rows()[1].querySelector("textarea")?.value).toContain("Super Safari");
+    await act(async () => { rows()[1].querySelector("input")!.click(); await tick(); });
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")?.[1];
+    expect(JSON.parse(String(post?.body))).toEqual({action:"setItemCompletion",orderId:order.id,index:3,completed:true});
+    expect(rows().map(row => row.querySelector("input")?.checked)).toEqual([false,true,true,false]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});

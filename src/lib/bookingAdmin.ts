@@ -94,3 +94,13 @@ export function bookingWhatsAppLink(phone: string, bookingCode: string, android:
   return "intent://send?phone=" + digits + "&text=" + text
     + "#Intent;scheme=whatsapp;package=" + businessApp + ";S.browser_fallback_url=" + fallback + ";end";
 }
+
+// Ordering is presentation-only: completion and partner drafts use the stored basket index.
+export function chronologicalBookingItems<T extends { startsAt: string }>(items: readonly T[]) {
+  return items
+    .map((item, index) => {
+      const parsed = Date.parse(item.startsAt);
+      return { item, index, timestamp: Number.isFinite(parsed) ? parsed : Infinity };
+    })
+    .sort((a, b) => a.timestamp === b.timestamp ? a.index - b.index : a.timestamp - b.timestamp);
+}
