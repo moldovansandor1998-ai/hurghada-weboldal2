@@ -71,7 +71,7 @@ export function localizeProgram(program: Program, language: Language): Program {
     tagline: englishTaglines[program.id] ?? 'A well-organised Hurghada experience with hotel transfer included.',
     highlight: categoryHighlights[program.category],
     duration: program.duration.replace('Kb.', 'Approx.').replace('Minden nap', 'Every day').replace('Indulás', 'Departure').replace('Visszaérkezés', 'Return'),
-    availability: program.availability.replace('Minden nap', 'Every day').replace('Naponta', 'Daily').replace('Hétfő', 'Monday').replace('Szerda', 'Wednesday').replace('Péntek', 'Friday').replace('Szombat', 'Saturday').replace('reggel', 'morning').replace('délután', 'afternoon'),
+    availability: program.id === 'kairo-piramisok-szfinx' ? 'Tuesday–Sunday' : program.availability.replace('Minden nap', 'Every day').replace('Naponta', 'Daily').replace('Hétfő', 'Monday').replace('Szerda', 'Wednesday').replace('Péntek', 'Friday').replace('Szombat', 'Saturday').replace('reggel', 'morning').replace('délután', 'afternoon'),
     guideInfo: isCairoLuxor ? 'English-speaking guide\nHungarian guide available for private groups of more than 15 guests' : program.guideInfo,
     fullDescription,
     childPrice: program.childPrice?.replace('év', 'years'),

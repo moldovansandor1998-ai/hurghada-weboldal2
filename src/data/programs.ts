@@ -263,7 +263,7 @@ Gyermekek:
     tagline: 'A klasszikus kairói élmény magyar idegenvezetéssel – piramisok, Szfinx és az ókori Egyiptom története.',
     highlight: 'Piramisok + Szfinx + Egyiptomi Múzeum',
     duration: 'Indulás: kb. 01:00–02:00, Visszaérkezés: kb. 23:00',
-    availability: 'Minden nap',
+    availability: 'Kedd • Szerda • Csütörtök • Péntek • Szombat • Vasárnap',
     guideInfo: '15 fő felett magyar idegenvezető – teljesen privát túra\nKisebb csoportnál angol / német nyelvű idegenvezetés',
     fullDescription: `Ez a program a hagyományos, ikonikus kairói élményt kínálja azok számára, akik szeretnék valóban megérteni azt, amit látnak. A privát transzfernek köszönhetően a nap kényelmesen, szervezetten és kiszámíthatóan telik, a magyar idegenvezetés pedig biztosítja, hogy a történelem ne csak látvány, hanem élő történet legyen. A program 15 fő felett magyar nyelvű idegenvezetővel, teljesen privát formában zajlik.
 
