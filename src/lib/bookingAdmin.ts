@@ -87,7 +87,7 @@ export function paidPartnerDraft(trip: PartnerTrip, customer: PartnerCustomer = 
 export function bookingWhatsAppLink(phone: string, bookingCode: string, android: boolean) {
   if (!/^[+][1-9]\d{7,14}$/.test(phone)) return null;
   const digits = phone.slice(1);
-  const text = encodeURIComponent("Szia! A(z) " + bookingCode + " számú foglalással kapcsolatban írok.");
+  const text = encodeURIComponent("Üdv, A(z) " + bookingCode + " számú foglalással kapcsolatban írok.");
   if (!android) return "https://wa.me/" + digits + "?text=" + text;
   const businessApp = "com.whatsapp.w4b";
   const fallback = encodeURIComponent("https://play.google.com/store/apps/details?id=" + businessApp);
