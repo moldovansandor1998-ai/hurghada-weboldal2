@@ -1,4 +1,5 @@
 const DAY = 86400000;
+const FIRST_THURSDAY = Date.UTC(2026, 11, 17);
 const timeZone = 'Africa/Cairo';
 const format = new Intl.DateTimeFormat('en-GB', {
   timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -26,7 +27,7 @@ function cairoInstant(day, hour) {
 export function weeklySafariWindow(now = Date.now()) {
   const {year, month, day} = parts(now);
   const localDay = Date.UTC(year, month - 1, day);
-  const thursday = localDay - ((new Date(localDay).getUTCDay() + 3) % 7) * DAY;
+  const thursday = Math.max(FIRST_THURSDAY, localDay - ((new Date(localDay).getUTCDay() + 3) % 7) * DAY);
   const opensAt = cairoInstant(thursday, 14);
   const closesAt = opensAt + 20 * 60000;
   const dateKey = new Date(thursday + DAY).toISOString().slice(0, 10);
