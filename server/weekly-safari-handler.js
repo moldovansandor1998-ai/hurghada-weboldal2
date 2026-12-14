@@ -16,7 +16,10 @@ const messages = {
 };
 export async function weeklySafariHandler(req,res,action) {
   // This staging slice intentionally cannot be activated in production.
-  if (process.env.VERCEL_ENV === "production" || process.env.WEEKLY_SAFARI_STAGING !== "true")
+  if (process.env.VERCEL_ENV === "production" || process.env.WEEKLY_SAFARI_STAGING !== "true" ||
+      !process.env.WEEKLY_SAFARI_TEST_DB ||
+      process.env.SUPABASE_URL !== process.env.WEEKLY_SAFARI_TEST_DB ||
+      process.env.SUPABASE_URL.includes("manmcuikrskjstcaqobj"))
     return respond(res, 200, {enabled:false});
   const serverNow = Date.now();
   const s = weeklySafariWindow(serverNow);
@@ -28,7 +31,7 @@ export async function weeklySafariHandler(req,res,action) {
     return respond(res,200,{...s,serverNow,enabled:true,phase:sold?"sold_out":s.phase,termsVersion:p.terms_version,cancellationTerms:p.cancellation_terms});
   if (req.method!=="POST") fail(405,"METHOD_NOT_ALLOWED","Nem támogatott művelet.");
   enforceOrigin(req);
-  if (s.phase!=="open" || sold) fail(409,sold?"WEEKLY_SOLD_OUT":"WEEKLY_CLOSED",messages[sold?"WEEKLY_SOLD_OUT":"WEEKLY_CLOSED"]);
+  if (action==="weekly-safari-quote" && (s.phase!=="open" || sold)) fail(409,sold?"WEEKLY_SOLD_OUT":"WEEKLY_CLOSED",messages[sold?"WEEKLY_SOLD_OUT":"WEEKLY_CLOSED"]);
   if (req.body?.locallyStaying!==true) fail(400,"NOT_LOCAL","A heti ajánlat a már itt nyaraló vendégeknek szól.");
   const input={...req.body,programId:p.id,excursionDate:s.dateKey,departureTime:"14:00",adults:1,children:0,infants:0,couponCode:null,additionalSelections:[]};
   const selection=parseSelection(input);
@@ -50,6 +53,8 @@ export async function weeklySafariHandler(req,res,action) {
     p_client_hash:hash(`${c.rateSecret}:${req.headers["x-vercel-forwarded-for"] || req.socket?.remoteAddress || "unknown"}`),
   });
   if (result.error) fail(409,result.error,messages[result.error]??messages.WEEKLY_UNAVAILABLE);
-  waitUntil(enqueueConfirmation(result.order).then(()=>deliverConfirmation(result.order.id)));
+  // Do not send external email from preview test bookings.
+  if (process.env.WEEKLY_SAFARI_TEST_EMAIL === "true")
+    waitUntil(enqueueConfirmation(result.order).then(()=>deliverConfirmation(result.order.id)));
   return respond(res,200,{...publicOrder(result.order),statusToken});
 }
