@@ -85,6 +85,7 @@ function pickupAfterDispatch(order: { starts_at: string; provider_paid_at?: stri
   return Date.parse(order.provider_paid_at)>=cairoDepartureMs(prev,'21:00');
 }
 const statusLabel = (value: string) =>
+  value === "cash_on_site" ? "Helyszíni készpénz / ajándék" :
   ({
     held: "Fizetésre vár",
     confirmed: "Visszaigazolt",
@@ -433,7 +434,7 @@ export default function BookingAdmin() {
         <div className="mt-4 space-y-3">{(()=>{
           const isArchive = listFilter === "completed";
           const matches = (isArchive ? data.archivedOrders : data.orders).filter(o =>
-            (listFilter !== "confirmed" || (o.booking_status==="confirmed" && o.payment_status==="paid")) &&
+            (listFilter !== "confirmed" || (o.booking_status==="confirmed" && ["paid","cash_on_site"].includes(o.payment_status))) &&
             [o.booking_code,o.program_name,o.customer?.name,o.customer?.hotel,o.customer?.phone]
               .some(v=>v?.toLowerCase().includes(search.trim().toLowerCase()))
           );
@@ -445,7 +446,7 @@ export default function BookingAdmin() {
             const whatsappLink = bookingWhatsAppLink(phone, o.booking_code, android);
             const items=o.basket_items?.length?o.basket_items:[{programName:o.program_name,slug:data.programs.find(p=>p.id===o.program_id)?.slug,startsAt:o.starts_at,adults:o.adults,children:o.children,infants:o.infants}];
             const checked = o.fulfillment_checked_items ?? [];
-            const canComplete = o.booking_status === "confirmed" && o.payment_status === "paid";
+            const canComplete = o.booking_status === "confirmed" && ["paid","cash_on_site"].includes(o.payment_status);
             return <article key={o.id} className="rounded-2xl border border-slate-200 p-4">
               <div className="flex flex-wrap justify-between gap-2"><p><b>{o.booking_code}</b> · {name}</p><span className="rounded-lg bg-sky-50 px-2 py-1 text-sm font-semibold text-sky-900">{statusLabel(o.payment_status)} · {euro(o.total_cents)}</span></div>
               {canComplete && <p className="mt-2 text-xs font-semibold text-slate-500">{checked.length}/{items.length} program lezárva</p>}
