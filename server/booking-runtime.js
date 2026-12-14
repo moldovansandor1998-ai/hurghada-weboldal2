@@ -155,6 +155,7 @@ export function publicOrder(order) {
     bookingId: order.id,
     bookingStatus: order.booking_status,
     paymentStatus: order.payment_status,
+    ...(order.payment_status === "cash_on_site" ? {transferPending: order.transfer_zone === "needs_review"} : {}),
     bookingCode: order.booking_code,
     totalCents: order.total_cents,
     currency: "EUR",
@@ -390,6 +391,10 @@ export function enforceOrigin(req) {
     fail(415, "JSON_REQUIRED", "JSON required");
 }
 export async function reconcileOrder(order) {
+  if (order.payment_status === "cash_on_site") {
+    await db(`booking_orders?id=eq.${order.id}`, {method:"PATCH",body:{reconciled_at:new Date().toISOString()}});
+    return order;
+  }
   if (
     !order.checkout_started_at &&
     Date.parse(order.checkout_expires_at) <= Date.now()
