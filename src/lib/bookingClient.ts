@@ -26,6 +26,7 @@ export type BookingStatus = {
   bookingStatus: string
   paymentStatus: string
   bookingCode?: string
+  transferPending?: boolean
   totalCents: number
   currency: 'EUR'
   startsAt?: string
