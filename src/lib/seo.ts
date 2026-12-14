@@ -60,6 +60,7 @@ export function getSeo(pathname: string, language: Language = 'hu') {
   const booking = path === '/foglalas' || path === '/foglalas/allapot' || programs.some(item => path === `/foglalas/${item.id}`);
   const name = localized ? (localized.bookingOnRequest ? localized.name : `${localized.name} ${en ? 'from Hurghada' : 'Hurghadából'}`)
     : post ? post.title : page ? (en ? page.enTitle : page.title)
+      : path === '/foglalas/heti-super-safari' ? (en ? 'Weekly free Super Safari' : 'Heti ajándék Super Safari')
       : booking ? (en ? 'Book an excursion' : 'Programfoglalás')
         : path === '/admin/latogatottsag' ? 'Látogatottság · Admin'
         : path === '/admin' || path === '/admin/foglalasok' ? 'Admin' : en ? 'Page not found' : 'Az oldal nem található';
