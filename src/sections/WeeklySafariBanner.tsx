@@ -73,7 +73,7 @@ export default function WeeklySafariBanner() {
           ))}
         </div>
         {active && <a className="inline-block rounded-xl bg-amber-300 px-6 py-3 font-bold text-[#281108]" href="/foglalas/heti-super-safari">Lefoglalom ingyen</a>}
-        <p className="mt-4 text-sm font-semibold">Foglalás csütörtökön 14:00–14:20 között, hurghadai idő szerint, a pénteki programra.</p>
+        <p className="mt-4 text-sm font-semibold">Foglalás csütörtökön 14:00–14:20 között, hurghadai idő szerint. Az ajánlat kizárólag a másnapi, pénteki Super Safarira érvényes.</p>
         <p className="mt-2 text-xs text-amber-200">Hurghadán kívüli szállodáknál a transzferdíj helyben, készpénzben fizetendő.</p>
       </div>
     </section>
