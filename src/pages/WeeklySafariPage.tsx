@@ -63,7 +63,7 @@ export default function WeeklySafariPage() {
             <label className="block">Szobaszám<input className={field} name="room" maxLength={30}/></label>
             <label className="block"><input type="checkbox" name="later"/> A szobaszámot később adom meg.</label>
             <p>{status.cancellationTerms}</p>
-            <label className="block"><input type="checkbox" name="terms" required/> Elfogadom a <a className="underline" href="/aszf" target="_blank" rel="noreferrer">foglalási feltételeket</a>.</label></>)}
+            <label className="block"><input type="checkbox" name="terms" required/> Elfogadom a <a className="underline" href="/aszf#heti-ajandek-super-safari" target="_blank" rel="noreferrer">foglalási feltételeket</a>.</label></>)}
        {message && <p role="alert" className="font-semibold text-red-800">{message}</p>}
        {(quote?.totalCents??0)===0 && <button type="submit" className={button} disabled={busy||!local}>{busy?'Ellenőrzés…':quote?'Lefoglalom ingyen':'Transzferdíj ellenőrzése'}</button>}
      </form>}
