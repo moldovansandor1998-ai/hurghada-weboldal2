@@ -63,7 +63,7 @@ export default function WeeklySafariBanner() {
       <div className="mx-auto max-w-4xl rounded-3xl border border-amber-500/40 bg-gradient-to-b from-[#512510] to-[#281108] px-3 py-8 shadow-xl sm:px-10">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-300">Hetente 1 hely • A leggyorsabbé</p>
         <h2 className="my-3 text-3xl font-black uppercase sm:text-6xl">Ingyen Super Safari</h2>
-        <p className="min-h-6 font-bold text-amber-200" aria-live="polite">{state}</p>
+        <p className={active || status.phase === "sold_out" ? "min-h-6 text-2xl font-black uppercase text-amber-200" : "min-h-6 font-bold text-amber-200"} aria-live="polite">{state}</p>
         <div className="mx-auto my-4 grid max-w-sm grid-cols-4 gap-2" aria-label="Visszaszámlálás">
           {pieces.map(([value, label]) => (
             <div key={label} className="rounded-xl border border-amber-100/15 bg-black/25 px-1 py-2">
