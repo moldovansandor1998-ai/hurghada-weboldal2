@@ -47,7 +47,8 @@ export default function WeeklySafariPage() {
   }
   return <main className="mx-auto max-w-lg px-4 pb-16 pt-28">
     <h1 className="mb-3 text-3xl font-black">Heti ajándék Super Safari</h1>
-    {code ? <><p className="text-lg font-bold">Sikeres foglalás: {code}</p><p>A pontos felvételi időt a program előtti este küldjük.</p></>
+    <p className="mb-4 text-sm">Az ajándékhelyhez nem kell másik programot foglalnod.</p>
+    {code ? <><p className="text-lg font-bold">Sikeres foglalás: {code}</p><p>A pontos felvételi időt a program előtti este küldjük.</p><p className="mt-3">A túra után, ha szeretnéd, feltölthetsz egy képet a <a className="underline" href="/vendegeink-fotoi">Vendégeink fotói</a> oldalon. Ez nem feltétele az ajándékprogramnak.</p></>
     : status?.phase!=='open' ? <p>{status?.phase==='sold_out'?'A heti hely elkelt.':'A heti foglalás most zárva van.'}</p>
     : <form className="space-y-4" onSubmit={submit}>
        <p className="font-bold">Most foglalható • {status.dateKey} 14:00, hurghadai idő</p>
