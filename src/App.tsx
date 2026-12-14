@@ -1,4 +1,6 @@
 import { lazy, Suspense } from 'react';
+import WeeklySafariPage from '@/pages/WeeklySafariPage';
+import WeeklySafariBanner from '@/sections/WeeklySafariBanner';
 import BookingPage from '@/pages/BookingPage';
 import BookingStatusPage from '@/pages/BookingStatusPage';
 import BookingAdmin from '@/pages/BookingAdmin';
@@ -33,6 +35,7 @@ function HomePage() {
   return (
     <>
       <Hero />
+      <WeeklySafariBanner />
       <InfoBar />
       <ProgramsSection />
       <TestimonialsSection />
@@ -61,6 +64,7 @@ export function AppRoutes() {
         <Route path="/vendegeink-fotoi" element={<GuestPhotos />} />
         <Route path="/aszf" element={<Terms />} />
         <Route path="/foglalas/allapot" element={<BookingStatusPage />} />
+        <Route path="/foglalas/heti-super-safari" element={<WeeklySafariPage />} />
         <Route path="/foglalas/:programId?" element={<BookingPage />} />
         <Route path="/admin/latogatottsag" element={<Suspense fallback={<main className="px-6 pt-28">Betöltés…</main>}><AnalyticsAdmin /></Suspense>} />
         <Route path="/admin/foglalasok" element={<BookingAdmin />} />
