@@ -21,7 +21,7 @@ export interface Program {
 }
 
 // Remove a slug from this set when the corresponding tour is offered again.
-const pausedProgramIds = new Set(['orange-bay-plus', 'batiskaf']);
+const pausedProgramIds = new Set(['orange-bay-plus']);
 
 const programDefinitions: Program[] = [
   {
