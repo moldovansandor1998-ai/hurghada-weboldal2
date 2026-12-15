@@ -20,7 +20,10 @@ export interface Program {
   fullDescription: string;
 }
 
-export const programs: Program[] = [
+// Remove a slug from this set when the corresponding tour is offered again.
+const pausedProgramIds = new Set(['orange-bay-plus', 'batiskaf']);
+
+const programDefinitions: Program[] = [
   {
     id: 'orange-bay-hula-hula',
     name: 'Orange Bay + Hula Hula – Hajós kirándulás',
@@ -1657,6 +1660,8 @@ A program sorrendje az időjárási és tengeri körülmények függvényében v
   },
 
 ];
+
+export const programs = programDefinitions.filter((program) => !pausedProgramIds.has(program.id));
 
 export const categories = [
   { id: 'tengeri' as const, label: 'Tengeri programok', icon: 'Anchor' },
