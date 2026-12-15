@@ -25,6 +25,39 @@ const pausedProgramIds = new Set(['orange-bay-plus']);
 
 const programDefinitions: Program[] = [
   {
+    "id": "adventour-vip",
+    "name": "Adventour VIP – Magawish-sziget, félig merülő hajó és luxusjacht",
+    "category": "tengeri",
+    "price": 45,
+    "childPrice": "30 € (4–9 éveseknek); 0–3 éves korig ingyenes",
+    "image": "/images/adventour-vip-4.jpg",
+    "gallery": [
+      "/images/adventour-vip-4.jpg",
+      "/images/adventour-vip-9.jpg",
+      "/images/adventour-vip-5.jpg",
+      "/images/adventour-vip-7.jpg",
+      "/images/adventour-vip-3.jpg",
+      "/images/adventour-vip-8.jpg",
+      "/images/adventour-vip-6.jpg",
+      "/images/adventour-vip-1.jpg",
+      "/images/adventour-vip-2.jpg"
+    ],
+    "tagline": "Magawish-sziget, víz alatti panoráma és két sznorkelmegálló egy négyszintes, medencés luxusjachtos kiránduláson.",
+    "duration": "A pontos indulási és transzferidőt foglaláskor egyeztetjük",
+    "availability": "Hétfő • Szerda • Péntek",
+    "highlight": "Magawish-sziget • Félig merülő hajó • Fedélzeti medence • Ebéd",
+    "fullDescription": "Az Adventour VIP kiránduláson egy négyszintes luxusjachttal fedezheted fel Hurghada partvidékét. A félig merülő hajó panorámaablakain keresztül egy órán át nézheted a Vörös-tenger víz alatti világát. A Magawish-szigeten kb. két óra szabadidő vár, a korallzátonyoknál pedig két sznorkelmegálló lesz. A jacht felső fedélzetén medence is van.\n\nAz ár tartalmazza:\n– Oda-vissza szállodai transzfer\n– Üdvözlőital a fedélzeten\n– 1 óra a félig merülő hajón és kb. 2 óra szabadidő Magawish-szigeten\n– Két sznorkelmegálló a korallzátonyoknál, felszereléssel\n– A felső fedélzeti medence használata\n– Svédasztalos ebéd és korlátlan üdítőital a program alatt\n– Zene és szórakoztató program a fedélzeten\n\nÁrak:\n– 10 éves kortól: 45 € / fő\n– 4–9 éves gyerekeknek: 30 € / fő\n– 0–3 éves korig: ingyenes",
+    "english": {
+      "name": "Adventour VIP – Magawish Island, Semi-Submarine & Luxury Yacht",
+      "tagline": "Magawish Island, underwater views and two snorkelling stops on a four-deck luxury yacht with a pool.",
+      "highlight": "Magawish Island • Semi-submarine • Upper-deck pool • Lunch",
+      "duration": "Exact departure and transfer times confirmed when booking",
+      "availability": "Monday • Wednesday • Friday",
+      "childPrice": "€30 (ages 4–9); free for ages 0–3",
+      "fullDescription": "Cruise the Red Sea on a four-deck luxury yacht, spend one hour watching marine life through the semi-submarine’s panoramic windows, and relax on Magawish Island for approximately two hours.\n\nWhat is included:\n– Round-trip hotel transfer and a welcome drink\n– One-hour semi-submarine experience and about two hours on Magawish Island\n– Two coral-reef snorkelling stops, with equipment\n– Upper-deck pool access\n– Buffet lunch, unlimited soft drinks, music and onboard entertainment\n\nPrices:\n– Ages 10 and over: €45 per person\n– Ages 4–9: €30 per person\n– Ages 0–3: free"
+    }
+  },
+  {
     id: 'orange-bay-hula-hula',
     name: 'Orange Bay + Hula Hula – Hajós kirándulás',
     category: 'tengeri',
