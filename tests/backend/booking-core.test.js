@@ -101,6 +101,14 @@ describe("server booking validation", () => {
   ])("requires safe checkout %j", change =>
     expect(() => parseCheckout({ ...checkout, ...change })).toThrow()
   );
+  it("keeps multiple excursions on different dates, including repeated program IDs", () => {
+    const additionalSelections = [
+      {...selection, excursionDate:"2027-02-02", termsVersion:"v1"},
+      {...selection, excursionDate:"2027-02-03", termsVersion:"v1"}
+    ];
+    const parsed=parseCheckout({...checkout,additionalSelections});
+    expect(parsed.additionalSelections.map(i=>i.excursionDate)).toEqual(["2027-02-02","2027-02-03"]);
+  });
   it("prices only server fares and transfer tiers including infants", () => {
     expect(calculateQuote(program, selection).totalCents).toBe(23000);
     expect(

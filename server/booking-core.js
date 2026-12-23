@@ -53,9 +53,12 @@ export function parseSelection(input) {
 export function parseAdditionalSelections(input) {
   const list=input.additionalSelections??[];
   if (!Array.isArray(list)||list.length>7) fail(400,"INVALID_SELECTION","Legfeljebb nyolc program választható.");
+  const dates=new Set([input.excursionDate]);
   return list.map(i=>{
     if (!i || typeof i.termsVersion!=="string" || i.termsVersion.length>100) fail(400,"TERMS_REQUIRED","Ellenőrizd a program feltételeit.");
     const {programId,excursionDate,departureTime,adults,children,infants}=parseSelection({...i,hotelName:input.hotelName??input.customer?.hotel,couponCode:null});
+    if (dates.has(excursionDate)) fail(400,"INVALID_SELECTION","Egy napra csak egy program foglalható. Válassz különböző napokat.");
+    dates.add(excursionDate);
     return {programId,excursionDate,departureTime,adults,children,infants,termsVersion:i.termsVersion};
   });
 }

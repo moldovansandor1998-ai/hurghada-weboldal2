@@ -111,3 +111,27 @@ describe("API fail-closed and authentication", () => {
     expect(result.checkoutUrl).toContain("whop.com");
   });
 });
+
+describe("one excursion per calendar day", () => {
+  const id="11111111-1111-4111-8111-111111111111";
+  const first={programId:id,excursionDate:"2027-02-01",departureTime:"08:00",adults:1,children:0,infants:0,termsVersion:"v1"};
+  const second={...first,programId:"22222222-2222-4222-8222-222222222222",departureTime:"14:00"};
+  const base={...first,hotelName:"Test Hotel",expectedTotalCents:8000,idempotencyKey:id,statusToken:"a".repeat(64),termsAccepted:true,customer:{name:"Test",email:"test@example.com",phone:"+36301234567",hotel:"Test Hotel",room:"100"}};
+  it.each(["quote","checkout"])("rejects same dates even for different programs and times before any database or payment call (%s)",async action=>{
+    for(const [key,value] of Object.entries({
+      SUPABASE_URL:"https://example.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"test",
+      WHOP_API_KEY:"test",WHOP_ACCOUNT_ID:"biz_test",WHOP_WEBHOOK_SECRET:"ws_test",
+      BOOKING_SITE_ORIGIN:"https://example.com",BOOKING_PAYMENTS_ENABLED:"true",
+      BOOKING_RATE_LIMIT_SECRET:"test",BOOKING_RECEIPT_TOKEN_SECRET:"a".repeat(64),RESEND_API_KEY:"test",VERCEL_ENV:"production",
+    })) vi.stubEnv(key,value);
+    const fetch=vi.fn();vi.stubGlobal("fetch",fetch);
+    for(const additionalSelections of [[second],[{...second,excursionDate:"2027-02-02"},{...second,excursionDate:"2027-02-02",departureTime:"15:00"}]]){
+      const res=response();
+      await handler({method:"POST",query:{action},headers:{origin:"https://example.com"},body:{...base,additionalSelections}},res);
+      expect(res.code).toBe(400);
+      expect(res.body.code).toBe("INVALID_SELECTION");
+      expect(res.body.error).toContain("Egy napra csak egy program");
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

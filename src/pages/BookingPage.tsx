@@ -105,11 +105,16 @@ function CardBookingForm({ program:initialProgram,catalog }: { program: BookingP
   const submitLock = useRef(false)
   const [pending, setPending] = useState<PendingBooking | null>(readPendingBooking)
   const excursionDate = date ? calendarDate(date) : ''
-  const eligibleDate = Boolean(date && isOperatingDate(date, program.operatingWeekdays))
+  const occupiedDates = new Set(extras.map(row => row.excursionDate).filter(Boolean))
+  const dates = [excursionDate, ...extras.map(row => row.excursionDate)].filter(Boolean)
+  const uniqueDates = new Set(dates).size === dates.length
+  const eligibleDate = Boolean(date && uniqueDates && isOperatingDate(date, program.operatingWeekdays))
   const lead = program.bookingLeadMinutes ?? (program.slug === 'mahmya-island' || program.slug.endsWith('-repulovel') ? 4320 : 840)
   const availableTimes = date ? bookableTimes(date, program.departureTimes, lead) : program.departureTimes
   const eligibleTime = availableTimes.includes(departureTime)
   function chooseDate(next: Date | undefined) {
+    if (next && occupiedDates.has(calendarDate(next))) return
+    setTermsAccepted(false)
     setDate(next)
     if (next) { const allowed=bookableTimes(next, program.departureTimes, lead); if (!allowed.includes(departureTime)) setDepartureTime(allowed.length === 1 ? allowed[0] : '') }
   }
@@ -144,7 +149,7 @@ function CardBookingForm({ program:initialProgram,catalog }: { program: BookingP
   }
   const previewTotal=previewTrips.reduce((sum,i)=>sum+i.adults*i.program.adultPriceCents+i.children*(i.program.childPriceCents??0)+i.infants*(i.program.infantPriceCents??0),0)
   const additionalSelections=useMemo(()=>extras.map(item=>({...item,termsVersion:catalog.find(p=>p.id===item.programId)?.termsVersion??''})),[extras,catalog])
-  const extrasValid=additionalSelections.every(row=>{
+  const extrasValid=uniqueDates && additionalSelections.every(row=>{
     const p=catalog.find(item=>item.id===row.programId);
     if(!p||!row.termsVersion||!row.excursionDate||!row.departureTime)return false
     const d=new Date(row.excursionDate+'T12:00:00')
@@ -209,7 +214,7 @@ function CardBookingForm({ program:initialProgram,catalog }: { program: BookingP
           setCounts(previous=>({adults:previous.adults,children:0,infants:0}));setTermsAccepted(false)
         }}/></div>
         <div className="mt-5 grid items-start gap-5 sm:grid-cols-[auto_1fr]">
-          <div><p className="mb-2 text-sm font-semibold text-slate-700">{en ? 'Excursion date' : 'Program napja'}</p><BookingCalendar selected={date} onSelect={chooseDate} weekdays={program.operatingWeekdays} canSelect={(d) => bookableTimes(d, program.departureTimes, lead).length > 0} disabled={submitting} /></div>
+          <div><p className="mb-2 text-sm font-semibold text-slate-700">{en ? 'Excursion date' : 'Program napja'}</p><BookingCalendar selected={date} onSelect={chooseDate} weekdays={program.operatingWeekdays} canSelect={(d) => !occupiedDates.has(calendarDate(d)) && bookableTimes(d, program.departureTimes, lead).length > 0} disabled={submitting} /></div>
           <div><p className="text-sm leading-6 text-slate-600">{en ? 'Only the operating days of this excursion can be selected.' : 'Csak a program indulási napjai választhatók ki.'}</p>{dateOnlyDeparture(program.departureTimes) ? <p className="mt-3 font-semibold">{en?'Select a day; we confirm the exact time on WhatsApp. Book by 10:00 Egypt time on the preceding day.':'Napot válassz; a pontos indulást WhatsAppon egyeztetjük. Foglalás az előző nap 10:00 előtt, egyiptomi idő szerint.'}</p> : <Field label={en ? 'Departure (Egypt local time)' : 'Indulás (egyiptomi helyi idő)'}><select required value={departureTime} onChange={(event) => setDepartureTime(event.target.value)} className={inputClass} disabled={submitting}><option value="">{en ? 'Choose a time' : 'Válassz időpontot'}</option>{availableTimes.map((time) => <option key={time} value={time}>{departureLabel(program.slug,time,en)}</option>)}</select></Field>}<p className="mt-3 text-xs leading-5 text-slate-500">{en ? 'The programme start shown is approximate. We confirm your exact hotel pick-up time separately.' : 'A megadott programkezdés tájékoztató jellegű. A pontos szállodai felvételi időt külön küldjük.'}</p></div>
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-3"><Counter label={en ? 'Adults' : 'Felnőttek'} price={program.adultPriceCents} value={counts.adults} min={1} disabled={submitting} setValue={(value) => setCounts({ ...counts, adults: value })} />{program.childPriceCents !== null && <Counter label={program.childLabel || (en ? 'Children' : 'Gyermekek')} price={program.childPriceCents} value={counts.children} min={0} disabled={submitting} setValue={(value) => setCounts({ ...counts, children: value })} />}{program.infantPriceCents !== null && <Counter label={program.infantLabel || (en ? 'Infants' : 'Kisgyermekek')} price={program.infantPriceCents} value={counts.infants} min={0} disabled={submitting} setValue={(value) => setCounts({ ...counts, infants: value })} />}</div>
@@ -219,23 +224,25 @@ function CardBookingForm({ program:initialProgram,catalog }: { program: BookingP
       <section className="rounded-3xl border border-cyan-200 bg-cyan-50/60 p-4 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-extrabold text-slate-900">{en?'More excursions, one payment':'Több program, egy fizetés'}</h2>
-          <p className="mt-1 text-sm text-slate-600">{en?'Choose a date and headcount for each.' : 'Minden programhoz külön dátumot és létszámot választhatsz.'}</p></div>
+          <p className="mt-1 text-sm text-slate-600">{en?'Choose a different day for each excursion. Dates already selected for another excursion are unavailable.' : 'Egy napra csak egy program foglalható. A már kiválasztott napok a többi programnál nem választhatók.'}</p></div>
           <button type="button" className={addButton+' w-full sm:w-auto'} disabled={!canAdd} onClick={addProgram}><Plus size={19}/>{addProgramLabel}</button>
         </div>
         {extras.map((row,index)=>{
           const selected=catalog.find(item=>item.id===row.programId)
+          const otherDates=new Set([excursionDate,...extras.filter((_,i)=>i!==index).map(r=>r.excursionDate)].filter(Boolean))
           const update=(values:Partial<ExtraTrip>)=>{setTermsAccepted(false);setExtras(rows=>rows.map((r,i)=>i===index?{...r,...values}:r))}
           const times=row.excursionDate&&selected?bookableTimes(new Date(row.excursionDate+'T12:00:00'),selected.departureTimes,selected.bookingLeadMinutes??840):[]
           return <div data-booking-selection={selected?.slug||""} ref={newExtra===index?extraEditor:undefined} className="mt-4 scroll-mt-24 rounded-2xl border border-sky-200 bg-white p-3 sm:p-4" key={index}>
             <p className="mb-3 text-xs font-bold uppercase tracking-wider text-sky-800">{en?'Excursion':'Program'} {index+2}</p>
             <ProgramPicker catalog={catalog} selected={row.programId} en={en} disabled={submitting} forceOpen={newExtra===index&&!selected} onPick={id=>{setNewExtra(null);update({...emptyTrip,adults:row.adults,programId:id})}} />
-            {selected&&<><Field label={en?'Date':'Nap'}><BookingCalendar selected={row.excursionDate?new Date(row.excursionDate+'T12:00:00'):undefined} onSelect={d=>update({excursionDate:d?calendarDate(d):'',departureTime:d&&bookableTimes(d,selected.departureTimes,selected.bookingLeadMinutes??840).length===1?bookableTimes(d,selected.departureTimes,selected.bookingLeadMinutes??840)[0]:''})} weekdays={selected.operatingWeekdays} canSelect={d=>bookableTimes(d,selected.departureTimes,selected.bookingLeadMinutes??840).length>0} disabled={submitting}/></Field>
+            {selected&&<><Field label={en?'Date':'Nap'}><BookingCalendar selected={row.excursionDate?new Date(row.excursionDate+'T12:00:00'):undefined} onSelect={d=>{if(d&&otherDates.has(calendarDate(d)))return;update({excursionDate:d?calendarDate(d):'',departureTime:d&&bookableTimes(d,selected.departureTimes,selected.bookingLeadMinutes??840).length===1?bookableTimes(d,selected.departureTimes,selected.bookingLeadMinutes??840)[0]:''})}} weekdays={selected.operatingWeekdays} canSelect={d=>!otherDates.has(calendarDate(d))&&bookableTimes(d,selected.departureTimes,selected.bookingLeadMinutes??840).length>0} disabled={submitting}/></Field>
             {dateOnlyDeparture(selected.departureTimes) ? <p className="mt-2 text-sm">{en?'Exact time arranged on WhatsApp; book by 10:00 Egypt time the day before.':'A pontos időpontot WhatsAppon egyeztetjük. Határidő: előző nap 10:00, egyiptomi idő szerint.'}</p> : <Field label={en?'Time':'Indulás'}><select className={inputClass} required disabled={submitting} value={row.departureTime} onChange={e=>update({departureTime:e.target.value})}><option value="">{en?'Select':'Válassz'}</option>{times.map(t=><option key={t} value={t}>{departureLabel(selected.slug,t,en)}</option>)}</select></Field>}
             <div className="mt-3 grid gap-4 sm:grid-cols-3"><Counter label={en?'Adults':'Felnőttek'} price={selected.adultPriceCents} min={1} value={row.adults} setValue={adults=>update({adults})} disabled={submitting}/>{selected.childPriceCents!==null&&<Counter label={selected.childLabel||'Gyermekek'} price={selected.childPriceCents} min={0} value={row.children} setValue={children=>update({children})} disabled={submitting}/>}
             {selected.infantPriceCents!==null&&<Counter label={selected.infantLabel||'Kisgyermekek'} price={selected.infantPriceCents} min={0} value={row.infants} setValue={infants=>update({infants})} disabled={submitting}/>}</div></>}
             <button type="button" className="mt-3 text-sm font-semibold text-slate-600 underline" disabled={submitting} onClick={()=>{setNewExtra(null);setTermsAccepted(false);setExtras(rows=>rows.filter((_,i)=>i!==index))}}>{en?'Remove excursion':'Program eltávolítása'}</button>
           </div>
         })}
+        {!uniqueDates&&<p role="alert" className="mt-3 text-sm font-semibold text-red-800">{en?'Only one excursion per day is allowed. Choose different dates.':'Egy napra csak egy program foglalható. Válassz különböző napokat.'}</p>}
         {extras.length>=7&&<p className="mt-3 text-xs text-slate-600">{en?'A booking can include up to 8 excursions.':'Egy foglalásba legfeljebb 8 program fér.'}</p>}
       </section>
       <div aria-live="polite">

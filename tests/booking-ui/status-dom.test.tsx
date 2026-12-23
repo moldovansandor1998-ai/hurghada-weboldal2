@@ -109,6 +109,28 @@ describe('mounted status page with mock API',()=>{
   expect(document.querySelector('input[aria-label="Program keresése"]')).not.toBeNull()
   expect(document.querySelector('aside')?.textContent).toContain('kiválasztásra váró')
   await act(async()=>document.querySelector<HTMLButtonElement>('[data-program-card="orange-bay"]')!.click())
+  const main = '#booking-trips'
+  const extra = '[data-booking-selection="orange-bay"]'
+  const day = (section:string) => document.querySelector<HTMLButtonElement>(section+' [data-day] button:not([disabled])')!
+  const forDate = (section:string, key:string) => document.querySelector<HTMLButtonElement>(section+' [data-day="'+key+'"] button')!
+  const firstDay=day(main)
+  const firstKey=firstDay.closest('[data-day]')!.getAttribute('data-day')!
+  await act(async()=>firstDay.click())
+  expect(forDate(extra,firstKey).disabled).toBe(true)
+  const secondDay=day(extra)
+  const secondKey=secondDay.closest('[data-day]')!.getAttribute('data-day')!
+  expect(secondKey).not.toBe(firstKey)
+  await act(async()=>secondDay.click())
+  expect(forDate(main,secondKey).disabled).toBe(true)
+  expect(forDate(main,firstKey).disabled).toBe(false)
+  expect(forDate(extra,secondKey).disabled).toBe(false)
+  await act(async()=>Array.from(document.querySelectorAll<HTMLButtonElement>(extra+' button')).find(b=>b.textContent==='Program eltávolítása')!.click())
+  expect(forDate(main,secondKey).disabled).toBe(false)
+  // Adding the program again must not preserve a stale blocked date.
+  await act(async()=>mobileBar.querySelector('button')!.click())
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-program-card="orange-bay"]')!.click())
+  expect(forDate(extra,firstKey).disabled).toBe(true)
+  expect(forDate(extra,secondKey).disabled).toBe(false)
   expect(document.querySelector('aside ul')?.textContent).toContain('Orange Bay')
   expect(document.querySelector('aside')?.textContent).not.toContain('kiválasztásra váró')
   expect(mobileBar.textContent).toContain('65')

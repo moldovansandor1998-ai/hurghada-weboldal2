@@ -91,7 +91,6 @@ export default async function handler(req, res) {
       const selection = parseSelection(req.body);
       const additional=parseAdditionalSelections(req.body);
       const all=[selection,...additional];
-      if (new Set(all.map(i=>[i.programId,i.excursionDate,i.departureTime].join('/'))).size!==all.length) fail(400,"INVALID_SELECTION","Ugyanaz az indulás csak egyszer lehet a kosárban.");
       const prices=await Promise.all(all.map(async (i,index)=>{
         const startsAt=await rpc("booking_validate_schedule",{p_program_id:i.programId,p_date:i.excursionDate,p_time:i.departureTime});
         const p=(await db(`booking_programs?id=eq.${i.programId}&enabled=eq.true&limit=1`))?.[0];
